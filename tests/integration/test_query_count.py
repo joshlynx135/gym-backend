@@ -60,3 +60,15 @@ def test_plain_class_list_needs_two_queries_whatever_the_list_size(make_service,
     assert len(classes) == class_count
     assert all(workout.enrolled_count == 2 for workout in classes)
     assert len(selects) == 2  # the classes, then the bookings of all of them
+
+def test_class_filters_are_executed_by_the_database(make_service, engine):
+    seed_classes(make_service, 50)
+    service = make_service()
+    trainer_id = service.list_class_details()[0].trainer.id
+
+    with count_selects(engine) as selects:
+        classes = service.list_classes(trainer_id=trainer_id)
+
+    assert len(classes) == 10
+    assert len(selects) == 2
+    assert all("classes.trainer_id = " in statement for statement in selects)

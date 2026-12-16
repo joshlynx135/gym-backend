@@ -76,10 +76,6 @@ class SqlGymRepository:
         row = self._session.execute(statement).scalar_one_or_none()
         return self._to_member(row) if row is not None else None
 
-    def list_members(self) -> list[Member]:
-        rows = self._session.execute(select(MemberRow).order_by(MemberRow.id)).scalars().all()
-        return [self._to_member(row) for row in rows]
-
     def delete_member(self, member_id: str) -> None:
         # The database removes this member's bookings itself (ON DELETE CASCADE)
         self._session.execute(delete(MemberRow).where(MemberRow.id == member_id))
@@ -117,23 +113,48 @@ class SqlGymRepository:
         )
         return self._to_class(row, list(member_ids))
 
-    def list_classes(self) -> list[WorkoutClass]:
-        rows = self._session.execute(select(ClassRow).order_by(ClassRow.id)).scalars().all()
+    @staticmethod
+    def _class_conditions(min_capacity, trainer_id) -> list:
+        conditions = []
+        if min_capacity is not None:
+            conditions.append(ClassRow.max_capacity >= min_capacity)
+        if trainer_id is not None:
+            conditions.append(ClassRow.trainer_id == trainer_id)
+        return conditions
 
-        # ONE query for every booking, grouped in Python: the number of queries
-        # does not grow with the number of classes
+    def list_members(self, member_type: Optional[str] = None) -> list[Member]:
+        statement = select(MemberRow).order_by(MemberRow.id)
+        if member_type is not None:
+            statement = statement.where(MemberRow.type == member_type)
+        rows = self._session.execute(statement).scalars().all()
+        return [self._to_member(row) for row in rows]
+
+    def list_classes(
+        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
+    ) -> list[WorkoutClass]:
+        conditions = self._class_conditions(min_capacity, trainer_id)
+        rows = self._session.execute(
+            select(ClassRow).where(*conditions).order_by(ClassRow.id)
+        ).scalars().all()
+
         rosters: dict[str, list[str]] = defaultdict(list)
-        booking_pairs = self._session.execute(
-            select(BookingRow.class_id, BookingRow.member_id).order_by(BookingRow.member_id)
+        pairs = self._session.execute(
+            select(BookingRow.class_id, BookingRow.member_id)
+            .join(ClassRow, ClassRow.id == BookingRow.class_id)
+            .where(*conditions)
+            .order_by(BookingRow.member_id)
         )
-        for class_id, member_id in booking_pairs:
+        for class_id, member_id in pairs:
             rosters[class_id].append(member_id)
 
         return [self._to_class(row, rosters[row.id]) for row in rows]
 
-    def list_class_details(self) -> list[ClassDetails]:
+    def list_class_details(
+        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
+    ) -> list[ClassDetails]:
         statement = (
             select(ClassRow)
+            .where(*self._class_conditions(min_capacity, trainer_id))
             .options(joinedload(ClassRow.trainer), selectinload(ClassRow.members))
             .order_by(ClassRow.id)
         )

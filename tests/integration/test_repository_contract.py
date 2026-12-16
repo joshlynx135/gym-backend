@@ -227,3 +227,43 @@ def test_a_failed_transaction_discards_everything_saved_in_it(repo):
     assert repo.get_member("m-2") is None
     assert repo.get_class("c-1") is None
     assert repo.get_member("m-1") is not None
+
+def test_members_can_be_filtered_by_type(repo):
+    add_member(repo, "m-1", "A", "BASIC")
+    add_member(repo, "m-2", "B", "PREMIUM")
+    add_member(repo, "m-3", "C", "PREMIUM")
+
+    assert {m.id for m in repo.list_members("PREMIUM")} == {"m-2", "m-3"}
+    assert {m.id for m in repo.list_members("BASIC")} == {"m-1"}
+    assert len(repo.list_members()) == 3
+
+
+def test_classes_can_be_filtered_by_capacity_and_trainer(repo):
+    repo.save_trainer(Trainer("t-1", "Anna"))
+    repo.save_trainer(Trainer("t-2", "Boris"))
+    add_member(repo, "m-1")
+    repo.save_class(WorkoutClass("c-1", "Small", 5, enrolled_member_ids=["m-1"], trainer_id="t-1"))
+    repo.save_class(WorkoutClass("c-2", "Large", 20, trainer_id="t-1"))
+    repo.save_class(WorkoutClass("c-3", "Boxing", 20, trainer_id="t-2"))
+    repo.save_class(WorkoutClass("c-4", "Open", 20))
+
+    assert {c.id for c in repo.list_classes(min_capacity=20)} == {"c-2", "c-3", "c-4"}
+    assert {c.id for c in repo.list_classes(trainer_id="t-1")} == {"c-1", "c-2"}
+    assert {c.id for c in repo.list_classes(min_capacity=20, trainer_id="t-1")} == {"c-2"}
+    assert repo.list_classes(trainer_id="t-none") == []
+    by_id = {c.id: c for c in repo.list_classes(trainer_id="t-1")}
+    assert by_id["c-1"].enrolled_members_ids == ("m-1",)
+
+
+def test_class_details_can_be_filtered(repo):
+    repo.save_trainer(Trainer("t-1", "Anna"))
+    repo.save_trainer(Trainer("t-2", "Boris"))
+    add_member(repo, "m-1")
+    repo.save_class(WorkoutClass("c-1", "Yoga", 5, enrolled_member_ids=["m-1"], trainer_id="t-1"))
+    repo.save_class(WorkoutClass("c-2", "Boxing", 5, trainer_id="t-2"))
+
+    details = repo.list_class_details(trainer_id="t-1")
+
+    assert [d.workout_class.id for d in details] == ["c-1"]
+    assert details[0].trainer.name == "Anna"
+    assert [m.id for m in details[0].members] == ["m-1"]

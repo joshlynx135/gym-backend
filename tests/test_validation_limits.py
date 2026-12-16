@@ -37,3 +37,12 @@ def test_capacity_above_the_database_maximum_is_rejected(service):
 def test_a_trainer_id_longer_than_the_column_is_rejected(service):
     with pytest.raises(ValidationError):
         service.create_class("Yoga", 5, trainer_id="t" * (ID_MAX_LENGTH + 1))
+
+@pytest.mark.parametrize("bad_filter", [-1, CAPACITY_MAX + 1])
+def test_min_capacity_outside_the_integer_range_is_rejected(service, bad_filter):
+    with pytest.raises(ValidationError):
+        service.list_classes(min_capacity=bad_filter)
+    with pytest.raises(ValidationError):
+        service.list_class_details(min_capacity=bad_filter)
+
+        

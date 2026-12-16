@@ -70,19 +70,19 @@ class GymService:
     #     if member_type == "PREMIUM":
     #         return PremiumMember(member_id, name)
     #     return BasicMember(member_id, name)
-    @staticmethod
-    def _class_filter(min_capacity, trainer_id):
-        """Validate the optional list filters and return a function that tests one class."""
-        if min_capacity is not None and (isinstance(min_capacity, bool) or not isinstance(min_capacity, int)):
-            raise ValidationError("min_capacity must be an integer.")
+    # @staticmethod
+    # def _class_filter(min_capacity, trainer_id):
+    #     """Validate the optional list filters and return a function that tests one class."""
+    #     if min_capacity is not None and (isinstance(min_capacity, bool) or not isinstance(min_capacity, int)):
+    #         raise ValidationError("min_capacity must be an integer.")
 
-        def matches(workout_class: WorkoutClass) -> bool:
-            return (
-                (min_capacity is None or workout_class.max_capacity >= min_capacity)
-                and (trainer_id is None or workout_class.trainer_id == trainer_id)
-            )
+    #     def matches(workout_class: WorkoutClass) -> bool:
+    #         return (
+    #             (min_capacity is None or workout_class.max_capacity >= min_capacity)
+    #             and (trainer_id is None or workout_class.trainer_id == trainer_id)
+    #         )
 
-        return matches
+    #     return matches
 
     # ---- Internal helpers ----
     def _find_member(self, member_id: str, *, for_update: bool = False) -> Member:
@@ -116,14 +116,6 @@ class GymService:
     @transactional
     def get_member(self, member_id: str) -> Member:
         return self._find_member(member_id)
-
-    @transactional
-    def list_members(self, member_type: Optional[str] = None) -> list[Member]:
-        members = self.repo.list_members()
-        if member_type is not None:
-            target = self._validate_member_type(member_type, "Filter type")
-            members = [m for m in members if m.type_name == target]
-        return members
 
     @transactional
     def update_member(
@@ -222,20 +214,36 @@ class GymService:
     def get_class(self, class_id: str) -> WorkoutClass:
         return self._find_class(class_id)
 
+    @staticmethod
+    def _validate_class_filters(min_capacity, trainer_id) -> None:
+        if min_capacity is not None and (
+            isinstance(min_capacity, bool)
+            or not isinstance(min_capacity, int)
+            or not 0 <= min_capacity <= CAPACITY_MAX
+        ):
+            raise ValidationError(f"min_capacity must be an integer between 0 and {CAPACITY_MAX}.")
+        if trainer_id is not None and not isinstance(trainer_id, str):
+            raise ValidationError("trainer_id must be a string.")
+
+    @transactional
+    def list_members(self, member_type: Optional[str] = None) -> list[Member]:
+        if member_type is not None:
+            member_type = self._validate_member_type(member_type, "Filter type")
+        return self.repo.list_members(member_type)
+
     @transactional
     def list_classes(
         self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
     ) -> list[WorkoutClass]:
-        matches = self._class_filter(min_capacity, trainer_id)
-        return [workout_class for workout_class in self.repo.list_classes() if matches(workout_class)]
+        self._validate_class_filters(min_capacity, trainer_id)
+        return self.repo.list_classes(min_capacity, trainer_id)
 
     @transactional
     def list_class_details(
         self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
     ) -> list[ClassDetails]:
-        matches = self._class_filter(min_capacity, trainer_id)
-        return [details for details in self.repo.list_class_details() if matches(details.workout_class)]
-
+        self._validate_class_filters(min_capacity, trainer_id)
+        return self.repo.list_class_details(min_capacity, trainer_id)
     @transactional
     def update_class(
         self, class_id: str, new_name: Optional[str] = None, new_capacity: Optional[int] = None

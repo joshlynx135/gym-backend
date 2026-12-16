@@ -40,9 +40,27 @@ class InMemoryGymRepository:
         member = self._members.get(member_id)
         return copy.deepcopy(member) if member is not None else None
 
-    def list_members(self) -> list[Member]:
-        return [copy.deepcopy(member) for member in self._members.values()]
+    @staticmethod
+    def _matches(workout_class: WorkoutClass, min_capacity, trainer_id) -> bool:
+        return (min_capacity is None or workout_class.max_capacity >= min_capacity) and (
+            trainer_id is None or workout_class.trainer_id == trainer_id
+        )
 
+    def list_members(self, member_type: Optional[str] = None) -> list[Member]:
+        return [
+            copy.deepcopy(member)
+            for member in self._members.values()
+            if member_type is None or member.type_name == member_type
+        ]
+
+    def list_classes(
+        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
+    ) -> list[WorkoutClass]:
+        return [
+            copy.deepcopy(workout_class)
+            for workout_class in self._classes.values()
+            if self._matches(workout_class, min_capacity, trainer_id)
+        ]
     def delete_member(self, member_id: str) -> None:
         self._members.pop(member_id, None)
         # Imitates ON DELETE CASCADE of the SQL schema: remove the member's bookings
@@ -57,9 +75,6 @@ class InMemoryGymRepository:
     def get_class(self, class_id: str, *, for_update: bool = False) -> Optional[WorkoutClass]:
         workout_class = self._classes.get(class_id)
         return copy.deepcopy(workout_class) if workout_class is not None else None
-
-    def list_classes(self) -> list[WorkoutClass]:
-        return [copy.deepcopy(workout_class) for workout_class in self._classes.values()]
 
     def delete_class(self, class_id: str) -> None:
         # The roster lives inside the class object, so its bookings disappear with it
@@ -90,9 +105,11 @@ class InMemoryGymRepository:
         return sum(1 for workout_class in self._classes.values() if workout_class.trainer_id == trainer_id)
 
     # Read models 
-    def list_class_details(self) -> list[ClassDetails]:
+    def list_class_details(self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None) -> list[ClassDetails]:
         details = []
         for workout_class in sorted(self._classes.values(), key=lambda c: c.id):
+            if not self._matches(workout_class, min_capacity, trainer_id):
+                continue
             trainer = self._trainers.get(workout_class.trainer_id)  # None when there is no trainer
             members = tuple(
                 copy.deepcopy(self._members[member_id])
