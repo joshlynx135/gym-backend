@@ -1,8 +1,8 @@
 import copy
 import uuid
 from typing import Optional
-from contextlib import AbstractContextManager, nullcontext
-
+from collections.abc import Iterator
+from contextlib import contextmanager
 from domain.models import ClassDetails, Member, Trainer, WorkoutClass
 
 
@@ -108,7 +108,15 @@ class InMemoryGymRepository:
             )
         return details
     
-    # Transations
-    def transaction(self) -> AbstractContextManager[None]:
-        #The in-memory store has nothing to commit or roll back
-        return nullcontext()
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        saved = (
+            copy.deepcopy(self._members),
+            copy.deepcopy(self._classes),
+            copy.deepcopy(self._trainers),
+        )
+        try:
+            yield
+        except BaseException:
+            self._members, self._classes, self._trainers = saved
+            raise

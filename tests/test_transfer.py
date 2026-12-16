@@ -129,3 +129,23 @@ def test_transfer_with_unknown_target_class_changes_nothing(service: GymService)
 def test_transfer_with_non_string_ids_is_rejected(service: GymService, member_id, from_id, to_id):
     with pytest.raises(ValidationError):
         service.transfer_booking(member_id, from_id, to_id)
+
+def test_failure_during_the_second_write_of_a_transfer_leaves_the_data_unchanged(service, repo, monkeypatch):
+    member, source, target = make_booked_member(service)
+    real_save_class = repo.save_class
+    calls = []
+
+    def failing_save_class(workout_class):
+        calls.append(workout_class.id)
+        if len(calls) == 2:
+            raise RuntimeError("simulated failure")
+        real_save_class(workout_class)
+
+    monkeypatch.setattr(repo, "save_class", failing_save_class)
+
+    with pytest.raises(RuntimeError):
+        service.transfer_booking(member.id, source.id, target.id)
+
+    assert len(calls) == 2
+    assert service.get_class(source.id).is_enrolled(member.id)
+    assert service.get_class(target.id).enrolled_count == 0

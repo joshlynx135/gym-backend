@@ -212,3 +212,18 @@ def test_work_inside_a_transaction_is_stored(repo):
         add_member(repo, "m-1", "Vera")
 
     assert repo.get_member("m-1") is not None
+
+def test_a_failed_transaction_discards_everything_saved_in_it(repo):
+    with repo.transaction():
+        add_member(repo, "m-1", "Vera")
+
+    with pytest.raises(RuntimeError):
+        with repo.transaction():
+            add_member(repo, "m-2", "Sam")
+            repo.save_class(WorkoutClass("c-1", "Yoga", 5, enrolled_member_ids=["m-1"]))
+            repo.delete_member("m-1")
+            raise RuntimeError("boom")
+
+    assert repo.get_member("m-2") is None
+    assert repo.get_class("c-1") is None
+    assert repo.get_member("m-1") is not None
