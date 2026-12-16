@@ -4,8 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from sqlalchemy.exc import IntegrityError, OperationalError
-
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from domain.exceptions import NotFoundError, RuleViolationError, ValidationError
 
 logger = logging.getLogger("gym_api")
@@ -57,9 +56,15 @@ def register_error_handlers(app: FastAPI) -> None:
         logger.warning("Integrity violation on %s %s: %s", request.method, request.url.path, exc)
         return _error(409, "The operation conflicts with existing data.")
     
+    @app.exception_handler(DataError)
+    async def handle_data_error(request: Request, exc: DataError):
+        logger.warning("Database refused a value on %s %s: %s", request.method, request.url.path, exc)
+        return _error(400, "A value is not acceptable for storage.")
+
     # any bug we didn't anticipate 
     @app.exception_handler(Exception)
     async def handle_unexpected(request: Request, exc: Exception):
         # Log the full traceback for us, but never leak internals to the client
         logger.exception("Unhandled error on %s %s", request.method, request.url.path)
         return _error(500, "Internal server error.")
+    

@@ -4,6 +4,7 @@ from typing import Optional
 from domain.exceptions import NotFoundError, RuleViolationError, ValidationError
 from domain.models import ClassDetails, Member, Trainer, WorkoutClass, build_member
 from repositories.base import GymRepository
+from domain.limits import CAPACITY_MAX, ID_MAX_LENGTH, NAME_MAX_LENGTH
 
 
 def transactional(method):
@@ -32,18 +33,25 @@ class GymService:
         # Injected dependency: the service never creates its own storage
         self.repo = repo
 
-    # ---- Validation helpers (malformed input -> ValidationError -> HTTP 400) ----
     @staticmethod
-    def _validate_non_empty_string(value, field_name: str) -> str:
+    def _validate_non_empty_string(value, field_name: str, max_length: int = NAME_MAX_LENGTH) -> str:
         if not isinstance(value, str) or not value.strip():
             raise ValidationError(f"{field_name} must be a non-empty string.")
-        return value.strip()
+        text = value.strip()
+        if len(text) > max_length:
+            raise ValidationError(f"{field_name} must be at most {max_length} characters long.")
+        if "\x00" in text:
+            raise ValidationError(f"{field_name} must not contain NUL characters.")
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValidationError(f"{field_name} contains characters that cannot be stored.") from None
+        return text
 
     @staticmethod
     def _validate_capacity(value) -> int:
-        # bool is a subclass of int in Python, so True would pass without this check
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise ValidationError("Capacity must be a positive integer greater than 0.")
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= CAPACITY_MAX:
+            raise ValidationError(f"Capacity must be an integer between 1 and {CAPACITY_MAX}.")
         return value
 
     @staticmethod
@@ -201,7 +209,7 @@ class GymService:
 
         clean_trainer_id = None
         if trainer_id is not None:
-            clean_trainer_id = self._validate_non_empty_string(trainer_id, "Trainer id")
+            clean_trainer_id = self._validate_non_empty_string(trainer_id, "Trainer id", ID_MAX_LENGTH)
             self._find_trainer(clean_trainer_id, for_update=True)  # 404 if it does not exist
 
         workout_class = WorkoutClass(
@@ -315,7 +323,7 @@ class GymService:
     
     @transactional
     def assign_trainer(self, class_id: str, trainer_id: str) -> WorkoutClass:
-        clean_trainer_id = self._validate_non_empty_string(trainer_id, "Trainer id")
+        clean_trainer_id = self._validate_non_empty_string(trainer_id, "Trainer id",ID_MAX_LENGTH)
 
         # Lock order everywhere: member, then trainer, then class
         trainer = self._find_trainer(clean_trainer_id, for_update=True)
