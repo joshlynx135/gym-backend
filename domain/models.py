@@ -1,15 +1,27 @@
+from dataclasses import dataclass
+from typing import Optional
 from abc import ABC, abstractmethod
-
+from collections.abc import Iterable
 from domain.exceptions import RuleViolationError
 
 
 class WorkoutClass:
     
-    def __init__(self, class_id: str, name: str, max_capacity: int) -> None:
+    def __init__(
+        self,
+        class_id: str,
+        name: str,
+        max_capacity: int,
+        enrolled_member_ids: Iterable[str] = (),
+        trainer_id: Optional[str] = None,
+    ) -> None:
         self.id = class_id
         self.name = name
         self.max_capacity = max_capacity
-        self._enrolled_member_ids: list[str] = []
+        # list(...) copies the input, so this object never shares a collection with its caller
+        self._enrolled_member_ids: list[str] = list(enrolled_member_ids)
+        # Id of the trainer who teaches this class, or None when nobody is assigned
+        self.trainer_id = trainer_id
 
     @property
     def enrolled_members_ids(self) -> tuple[str, ...]:
@@ -47,15 +59,33 @@ class WorkoutClass:
             raise RuleViolationError("Cannot lower capacity below current enrollments.")
         self.max_capacity = new_capacity
 
+    def assign_trainer(self, trainer_id: str) -> None:
+        """Set the trainer, replacing any previous one."""
+        self.trainer_id = trainer_id
+
+    def remove_trainer(self) -> None:
+        if self.trainer_id is None:
+            raise RuleViolationError("Class has no trainer assigned.")
+        self.trainer_id = None
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
             "name": self.name,
             "max_capacity": self.max_capacity,
             "enrolled": self.enrolled_count,
+            "trainer_id": self.trainer_id,
         }
 
+class Trainer:
+    """A person who teaches classes."""
+    def __init__(self, trainer_id: str, name:str) -> None:
+        self.id = trainer_id
+        self.name = name
 
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name}
+    
 class Member(ABC):
     type_name: str
 
@@ -88,3 +118,25 @@ class PremiumMember(Member):
 
     def get_max_bookings(self) -> int:
         return 3  # Premium members can hold up to 3 bookings at a time
+
+def build_member(member_id: str, name: str, member_type: str) -> Member:
+    """Create the right Member subclass for a stored type label."""
+    if member_type == BasicMember.type_name:
+        return BasicMember(member_id, name)
+    if member_type == PremiumMember.type_name:
+        return PremiumMember(member_id, name)
+    raise ValueError(f"Unknown member type: {member_type}")
+
+@dataclass(frozen=True)
+class ClassDetails:
+    """A read-only view of a class together with the objects it relates to."""
+
+    workout_class: WorkoutClass
+    trainer: Optional[Trainer]
+    members: tuple[Member, ...]
+
+    def to_dict(self) -> dict:
+        data = self.workout_class.to_dict()
+        data["trainer"] = self.trainer.to_dict() if self.trainer is not None else None
+        data["members"] = [member.to_dict() for member in self.members]
+        return data

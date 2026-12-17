@@ -1,9 +1,13 @@
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field, StrictInt, field_validator
 
-# A type alias: only these two exact strings are valid member types
+from domain.limits import CAPACITY_MAX, ID_MAX_LENGTH, NAME_MAX_LENGTH
+
 MemberType = Literal["BASIC", "PREMIUM"]
+Name = Annotated[str, Field(min_length=1, max_length=NAME_MAX_LENGTH)]
+Identifier = Annotated[str, Field(min_length=1, max_length=ID_MAX_LENGTH)]
+Capacity = Annotated[StrictInt, Field(gt=0, le=CAPACITY_MAX)]
 
 
 def _normalize_member_type(value):
@@ -11,9 +15,7 @@ def _normalize_member_type(value):
 
 
 class MemberCreate(BaseModel):
-    #Body of POST /api/members: every field is required
-
-    name: str = Field(..., min_length=1)
+    name: Name
     type: MemberType
 
     @field_validator("type", mode="before")
@@ -23,9 +25,7 @@ class MemberCreate(BaseModel):
 
 
 class MemberUpdate(BaseModel):
-    #Body of PUT /api/members/{id}: send only the fields you want to change
-
-    name: Optional[str] = Field(None, min_length=1)
+    name: Optional[Name] = None
     type: Optional[MemberType] = None
 
     @field_validator("type", mode="before")
@@ -35,20 +35,33 @@ class MemberUpdate(BaseModel):
 
 
 class ClassCreate(BaseModel):
-    #Body of POST /api/classes: every field is required.
-
-    name: str = Field(..., min_length=1)
-    max_capacity: StrictInt = Field(..., gt=0)
+    name: Name
+    max_capacity: Capacity
+    trainer_id: Optional[Identifier] = None
 
 
 class ClassUpdate(BaseModel):
-    #Body of PUT /api/classes/{id}: send only the fields you want to change
+    name: Optional[Name] = None
+    max_capacity: Optional[Capacity] = None
 
-    name: Optional[str] = Field(None, min_length=1)
-    max_capacity: Optional[StrictInt] = Field(None, gt=0)
+
+class TrainerCreate(BaseModel):
+    name: Name
+
+
+class TrainerUpdate(BaseModel):
+    name: Optional[Name] = None
+
+
+class TrainerAssign(BaseModel):
+    trainer_id: Identifier
 
 
 class BookingCreate(BaseModel):
-    #Body of POST /api/classes/{id}/bookings
+    member_id: Identifier
 
-    member_id: str = Field(..., min_length=1)
+
+class TransferRequest(BaseModel):
+    member_id: Identifier
+    from_class_id: Identifier
+    to_class_id: Identifier
