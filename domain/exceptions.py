@@ -10,3 +10,9 @@ class RuleViolationError(GymError):
 class ValidationError(GymError):
     """Raised when input is malformed or has the wrong type/shape."""
     pass
+class AuthenticationError(GymError):
+    """Raised when the caller could not be identified."""
+
+
+class PermissionDeniedError(GymError):
+    """Raised when the caller is not allowed to do this."""

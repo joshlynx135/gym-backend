@@ -6,7 +6,7 @@ from services.gym_service import GymService
 
 # book
 def test_successful_booking(service: GymService):
-    member = service.create_member("Vera", "PREMIUM")
+    member = service.create_member("Vera", "PREMIUM", "u-owner")
     workout = service.create_class("Morning Yoga", 5)
 
     booked = service.book_class(member.id, workout.id)
@@ -16,7 +16,7 @@ def test_successful_booking(service: GymService):
 
 
 def test_basic_member_is_limited_to_one_booking(service: GymService):
-    member = service.create_member("John", "BASIC")
+    member = service.create_member("John", "BASIC", "u-owner")
     yoga = service.create_class("Yoga", 5)
     boxing = service.create_class("Boxing", 5)
     service.book_class(member.id, yoga.id)
@@ -29,7 +29,7 @@ def test_basic_member_is_limited_to_one_booking(service: GymService):
 
 def test_premium_member_may_book_three_but_not_four(service: GymService):
     # the 3rd booking succeeds, the 4th is rejected
-    member = service.create_member("Vera", "PREMIUM")
+    member = service.create_member("Vera", "PREMIUM", "u-owner")
     classes = [service.create_class(f"Class {i}", 5) for i in range(4)]
 
     for workout in classes[:3]:
@@ -41,8 +41,8 @@ def test_premium_member_may_book_three_but_not_four(service: GymService):
 
 def test_booking_a_full_class_is_rejected(service: GymService):
     workout = service.create_class("Exclusive Yoga", 1)
-    first = service.create_member("Vincent", "PREMIUM")
-    second = service.create_member("Vera", "PREMIUM")
+    first = service.create_member("Vincent", "PREMIUM", "u-owner")
+    second = service.create_member("Vera", "PREMIUM", "u-owner")
     service.book_class(first.id, workout.id)
 
     with pytest.raises(RuleViolationError, match="is full"):
@@ -52,7 +52,7 @@ def test_booking_a_full_class_is_rejected(service: GymService):
 
 
 def test_double_booking_is_rejected(service: GymService):
-    member = service.create_member("Vera", "PREMIUM")
+    member = service.create_member("Vera", "PREMIUM", "u-owner")
     workout = service.create_class("Yoga", 5)
     service.book_class(member.id, workout.id)
 
@@ -70,7 +70,7 @@ def test_booking_unknown_member_raises_not_found(service: GymService):
 
 
 def test_booking_unknown_class_raises_not_found(service: GymService):
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
 
     with pytest.raises(NotFoundError):
         service.book_class(member.id, "c-doesnotexist")
@@ -83,7 +83,7 @@ def test_booking_with_non_string_ids_is_rejected(service: GymService, member_id,
 
 
 def test_deleting_a_class_frees_the_members_allowance(service: GymService):
-    member = service.create_member("John", "BASIC")  # limit of 1
+    member = service.create_member("John", "BASIC", "u-owner")  # limit of 1
     yoga = service.create_class("Yoga", 5)
     boxing = service.create_class("Boxing", 5)
     service.book_class(member.id, yoga.id)
@@ -97,8 +97,8 @@ def test_deleting_a_class_frees_the_members_allowance(service: GymService):
 # cancel
 def test_cancel_booking_frees_the_seat(service: GymService):
     workout = service.create_class("Yoga", 1)
-    first = service.create_member("First", "BASIC")
-    second = service.create_member("Second", "BASIC")
+    first = service.create_member("First", "BASIC", "u-owner")
+    second = service.create_member("Second", "BASIC", "u-owner")
     service.book_class(first.id, workout.id)
 
     updated = service.cancel_booking(first.id, workout.id)
@@ -109,7 +109,7 @@ def test_cancel_booking_frees_the_seat(service: GymService):
 
 
 def test_cancel_booking_frees_the_members_allowance(service: GymService):
-    member = service.create_member("John", "BASIC")  # limit of 1
+    member = service.create_member("John", "BASIC", "u-owner")  # limit of 1
     yoga = service.create_class("Yoga", 5)
     boxing = service.create_class("Boxing", 5)
     service.book_class(member.id, yoga.id)
@@ -121,7 +121,7 @@ def test_cancel_booking_frees_the_members_allowance(service: GymService):
 
 
 def test_cancel_when_not_enrolled_is_rejected(service: GymService):
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     workout = service.create_class("Yoga", 5)
 
     with pytest.raises(RuleViolationError, match="not enrolled"):
@@ -129,7 +129,7 @@ def test_cancel_when_not_enrolled_is_rejected(service: GymService):
 
 
 def test_cancel_with_unknown_member_or_class_raises_not_found(service: GymService):
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     workout = service.create_class("Yoga", 5)
 
     with pytest.raises(NotFoundError):

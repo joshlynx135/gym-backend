@@ -10,7 +10,7 @@ def test_data_written_by_one_request_is_visible_to_the_next(make_service):
     first_request = make_service()
     trainer = first_request.create_trainer("Anna")
     workout = first_request.create_class("Yoga", 5, trainer_id=trainer.id)
-    member = first_request.create_member("Vera", "PREMIUM")
+    member = first_request.create_member("Vera", "PREMIUM", "u-owner")
     first_request.book_class(member.id, workout.id)
 
     next_request = make_service()  # a different session, like the next HTTP request
@@ -26,7 +26,7 @@ def test_related_objects_are_loaded_together(make_service):
     trainer = writer.create_trainer("Anna")
     workout = writer.create_class("Yoga", 5, trainer_id=trainer.id)
     for name in ("Vera", "Sam"):
-        writer.book_class(writer.create_member(name, "BASIC").id, workout.id)
+        writer.book_class(writer.create_member(name, "BASIC", "u-owner").id, workout.id)
 
     details = make_service().list_class_details()[0]
 
@@ -36,7 +36,7 @@ def test_related_objects_are_loaded_together(make_service):
 
 
 def test_data_survives_an_application_restart(make_service, database_url):
-    created = make_service().create_member("Vera", "PREMIUM")
+    created = make_service().create_member("Vera", "PREMIUM", "u-owner")
 
     restarted_engine = create_db_engine(database_url)
     try:
@@ -60,7 +60,7 @@ def test_a_failed_create_leaves_nothing_stored(make_service):
 def test_deleting_a_member_frees_their_seat_in_the_database(make_service):
     service = make_service()
     workout = service.create_class("Yoga", 5)
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     service.book_class(member.id, workout.id)
 
     service.delete_member(member.id)
@@ -74,7 +74,7 @@ def test_deleting_a_member_frees_their_seat_in_the_database(make_service):
 def test_deleting_a_class_keeps_its_members(make_service):
     service = make_service()
     workout = service.create_class("Yoga", 5)
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     service.book_class(member.id, workout.id)
 
     service.delete_class(workout.id)
@@ -105,4 +105,4 @@ def test_each_test_starts_with_empty_tables(make_service, round_number):
     assert service.list_trainers() == []
 
     # If cleaning were broken, this row would still be there when round 2 starts
-    service.create_member("Leftover", "BASIC")
+    service.create_member("Leftover", "BASIC", "u-owner")

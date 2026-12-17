@@ -3,7 +3,7 @@ from services.gym_service import GymService
 
 # snapshot isolation
 def test_returned_member_is_a_copy_not_the_stored_object(service: GymService):
-    created = service.create_member("Vera", "BASIC")
+    created = service.create_member("Vera", "BASIC", "u-owner")
 
     created.name = "Tampered"  # modify what the service handed out
 
@@ -13,7 +13,7 @@ def test_returned_member_is_a_copy_not_the_stored_object(service: GymService):
 def test_returned_class_is_isolated_from_later_bookings(service: GymService):
     workout = service.create_class("Yoga", 5)
     snapshot = service.get_class(workout.id)
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
 
     service.book_class(member.id, workout.id)
 
@@ -22,7 +22,7 @@ def test_returned_class_is_isolated_from_later_bookings(service: GymService):
 
 
 def test_listed_members_are_copies(service: GymService):
-    service.create_member("Vera", "BASIC")
+    service.create_member("Vera", "BASIC", "u-owner")
 
     listed = service.list_members()
     listed[0].name = "Tampered"
@@ -40,7 +40,7 @@ def test_listed_classes_are_copies(service: GymService):
 
 
 def test_booking_result_is_a_copy(service: GymService):
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     workout = service.create_class("Yoga", 5)
 
     booked = service.book_class(member.id, workout.id)

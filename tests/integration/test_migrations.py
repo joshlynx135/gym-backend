@@ -6,7 +6,7 @@ from repositories.database import create_db_engine
 from repositories.orm import Base
 from repositories.schema import downgrade_schema, latest_revision, upgrade_schema
 
-APP_TABLES = {"bookings", "classes", "members", "trainers"}
+APP_TABLES = {"bookings", "classes", "members", "trainers", "users"}
 
 
 def test_fresh_install_creates_the_whole_schema(migration_database_url):
@@ -87,3 +87,37 @@ def test_orm_models_match_the_migrated_schema(migration_database_url):
         engine.dispose()
 
     assert differences == []
+
+def test_upgrade_gives_existing_members_to_a_locked_legacy_account(migration_database_url):
+    upgrade_schema(migration_database_url, "0002")
+    engine = create_db_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("INSERT INTO members (id, name, type) VALUES ('m-1', 'Vera', 'PREMIUM'), ('m-2', 'Sam', 'BASIC')")
+            )
+
+        upgrade_schema(migration_database_url)
+
+        with engine.connect() as connection:
+            owners = connection.execute(text("SELECT id, owner_id FROM members ORDER BY id")).all()
+            users = connection.execute(text("SELECT id, login, role, password_hash FROM users")).all()
+    finally:
+        engine.dispose()
+
+    assert [(row.id, row.owner_id) for row in owners] == [("m-1", "u-legacy"), ("m-2", "u-legacy")]
+    assert [(u.id, u.login, u.role, u.password_hash) for u in users] == [("u-legacy", "legacy", "USER", None)]
+
+
+def test_upgrade_of_a_database_without_members_creates_no_legacy_account(migration_database_url):
+    upgrade_schema(migration_database_url, "0002")
+    upgrade_schema(migration_database_url)
+
+    engine = create_db_engine(migration_database_url)
+    try:
+        with engine.connect() as connection:
+            count = connection.execute(text("SELECT count(*) FROM users")).scalar_one()
+    finally:
+        engine.dispose()
+
+    assert count == 0

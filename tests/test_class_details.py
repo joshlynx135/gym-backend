@@ -7,7 +7,7 @@ from services.gym_service import GymService
 def test_details_include_trainer_and_members(service: GymService):
     trainer = service.create_trainer("Anna")
     workout = service.create_class("Yoga", 5, trainer_id=trainer.id)
-    member = service.create_member("Vera", "PREMIUM")
+    member = service.create_member("Vera", "PREMIUM", "u-owner")
     service.book_class(member.id, workout.id)
 
     details = service.list_class_details()[0]
@@ -30,7 +30,7 @@ def test_class_without_trainer_or_members_has_empty_details(service: GymService)
 def test_details_to_dict_shape(service: GymService):
     trainer = service.create_trainer("Anna")
     workout = service.create_class("Yoga", 5, trainer_id=trainer.id)
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     service.book_class(member.id, workout.id)
 
     data = service.list_class_details()[0].to_dict()
@@ -42,7 +42,7 @@ def test_details_to_dict_shape(service: GymService):
         "enrolled": 1,
         "trainer_id": trainer.id,
         "trainer": {"id": trainer.id, "name": "Anna"},
-        "members": [{"id": member.id, "name": "Vera", "type": "BASIC", "max_bookings": 1}],
+        "members": [{"id": member.id, "name": "Vera", "type": "BASIC", "max_bookings": 1, "owner_id": "u-owner"}],
     }
 
 
@@ -78,7 +78,7 @@ def test_details_are_copies_not_stored_objects(service: GymService):
 
 def test_deleted_member_disappears_from_details(service: GymService):
     workout = service.create_class("Yoga", 5)
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     service.book_class(member.id, workout.id)
 
     service.delete_member(member.id)

@@ -18,7 +18,7 @@ def scalar(engine, statement: str, **params):
 
 
 def seed_member_and_class(engine) -> None:
-    execute(engine, "INSERT INTO members (id, name, type) VALUES ('m-1', 'Vera', 'BASIC')")
+    execute(engine, "INSERT INTO members (id, name, type, owner_id) VALUES ('m-1', 'Vera', 'BASIC', 'u-owner')")
     execute(engine, "INSERT INTO classes (id, name, max_capacity) VALUES ('c-1', 'Yoga', 5)")
 
 
@@ -72,7 +72,7 @@ def test_member_type_must_be_basic_or_premium(engine, clean_tables, member_type)
     with pytest.raises(IntegrityError):
         execute(
             engine,
-            "INSERT INTO members (id, name, type) VALUES ('m-1', 'Vera', :member_type)",
+            "INSERT INTO members (id, name, type, owner_id) VALUES ('m-1', 'Vera', :member_type, 'u-owner')",
             member_type=member_type,
         )
 
@@ -135,3 +135,41 @@ def test_saving_a_class_with_an_unknown_member_is_refused_and_not_stored(make_se
         repo.save_class(WorkoutClass("c-1", "Yoga", 5, enrolled_member_ids=["m-none"]))
 
     assert make_service().repo.get_class("c-1") is None
+
+def add_user(engine, user_id: str, login: str, role: str = "USER") -> None:
+    execute(
+        engine,
+        "INSERT INTO users (id, login, password_hash, role) VALUES (:id, :login, NULL, :role)",
+        id=user_id, login=login, role=role,
+    )
+
+
+def test_a_member_must_have_an_existing_owner(engine, clean_tables):
+    with pytest.raises(IntegrityError):
+        execute(engine, "INSERT INTO members (id, name, type, owner_id) VALUES ('m-1', 'Vera', 'BASIC', 'u-none')")
+    with pytest.raises(IntegrityError):
+        execute(engine, "INSERT INTO members (id, name, type) VALUES ('m-1', 'Vera', 'BASIC')")
+    assert scalar(engine, "SELECT count(*) FROM members") == 0
+
+
+def test_an_owner_with_members_cannot_be_deleted(engine, clean_tables):
+    seed_member_and_class(engine)
+
+    with pytest.raises(IntegrityError):
+        execute(engine, "DELETE FROM users WHERE id = 'u-owner'")
+
+    assert scalar(engine, "SELECT count(*) FROM members") == 1
+
+
+def test_logins_are_unique_and_lowercase(engine, clean_tables):
+    add_user(engine, "u-1", "alice")
+
+    with pytest.raises(IntegrityError):
+        add_user(engine, "u-2", "alice")
+    with pytest.raises(IntegrityError):
+        add_user(engine, "u-3", "Bob")
+
+
+def test_a_role_must_be_user_or_admin(engine, clean_tables):
+    with pytest.raises(IntegrityError):
+        add_user(engine, "u-1", "alice", role="SUPERUSER")

@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DataError
 
-from domain.limits import CAPACITY_MAX, ID_MAX_LENGTH, NAME_MAX_LENGTH
+from domain.limits import CAPACITY_MAX, ID_MAX_LENGTH, NAME_MAX_LENGTH, LOGIN_MAX_LENGTH
 
 
 def test_validation_limits_match_the_database_columns(engine, clean_tables):
@@ -16,10 +16,12 @@ def test_validation_limits_match_the_database_columns(engine, clean_tables):
     for table in ("members", "classes", "trainers"):
         assert lengths[(table, "name")] == NAME_MAX_LENGTH
     for table, column in [
-        ("members", "id"), ("classes", "id"), ("trainers", "id"),
-        ("classes", "trainer_id"), ("bookings", "member_id"), ("bookings", "class_id"),
+        ("members", "id"), ("classes", "id"), ("trainers", "id"), ("users", "id"),
+        ("classes", "trainer_id"), ("members", "owner_id"),
+        ("bookings", "member_id"), ("bookings", "class_id"),
     ]:
         assert lengths[(table, column)] == ID_MAX_LENGTH
+    assert lengths[("users", "login")] == LOGIN_MAX_LENGTH
 
 
 def test_the_largest_accepted_values_are_really_stored(make_service):

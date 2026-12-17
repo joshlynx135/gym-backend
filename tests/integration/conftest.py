@@ -90,10 +90,12 @@ def engine(database_url):
 
 @pytest.fixture
 def clean_tables(engine):
-    """Empty all tables. Tests that need an empty database request this fixture."""
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE TABLE bookings, classes, members, trainers"))
-
+        connection.execute(text("TRUNCATE TABLE bookings, classes, members, trainers, users"))
+        connection.execute(
+            text("INSERT INTO users (id, login, password_hash, role) VALUES ('u-owner', 'owner', NULL, 'USER')")
+        )
+        
 @pytest.fixture
 def make_service(engine, clean_tables):
     """Return a function that builds a GymService with its own database session.

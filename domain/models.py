@@ -85,13 +85,35 @@ class Trainer:
 
     def to_dict(self) -> dict:
         return {"id": self.id, "name": self.name}
+
+
+ROLE_USER = "USER"
+ROLE_ADMIN = "ADMIN"
+
+
+class User:
+    def __init__(
+        self, user_id: str, login: str, role: str = ROLE_USER, password_hash: Optional[str] = None
+    ) -> None:
+        self.id = user_id
+        self.login = login
+        self.role = role
+        self.password_hash = password_hash
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == ROLE_ADMIN
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "login": self.login, "role": self.role}
     
 class Member(ABC):
     type_name: str
 
-    def __init__(self, member_id: str, name: str) -> None:
+    def __init__(self, member_id: str, name: str, owner_id: str) -> None:
         self.id = member_id
         self.name = name
+        self.owner_id = owner_id
 
     @abstractmethod
     def get_max_bookings(self) -> int:
@@ -101,8 +123,9 @@ class Member(ABC):
         return {
             "id": self.id,
             "name": self.name,
-            "type": self.type_name,  # "BASIC" / "PREMIUM", not "BasicMember"
+            "type": self.type_name,
             "max_bookings": self.get_max_bookings(),
+            "owner_id": self.owner_id,
         }
 
 
@@ -119,24 +142,23 @@ class PremiumMember(Member):
     def get_max_bookings(self) -> int:
         return 3  # Premium members can hold up to 3 bookings at a time
 
-def build_member(member_id: str, name: str, member_type: str) -> Member:
-    """Create the right Member subclass for a stored type label."""
+def build_member(member_id: str, name: str, member_type: str, owner_id: str) -> Member:
     if member_type == BasicMember.type_name:
-        return BasicMember(member_id, name)
+        return BasicMember(member_id, name, owner_id)
     if member_type == PremiumMember.type_name:
-        return PremiumMember(member_id, name)
+        return PremiumMember(member_id, name, owner_id)
     raise ValueError(f"Unknown member type: {member_type}")
 
 @dataclass(frozen=True)
 class ClassDetails:
-    """A read-only view of a class together with the objects it relates to."""
-
     workout_class: WorkoutClass
     trainer: Optional[Trainer]
     members: tuple[Member, ...]
+    enrolled: int
 
     def to_dict(self) -> dict:
         data = self.workout_class.to_dict()
+        data["enrolled"] = self.enrolled
         data["trainer"] = self.trainer.to_dict() if self.trainer is not None else None
         data["members"] = [member.to_dict() for member in self.members]
         return data

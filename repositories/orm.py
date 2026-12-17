@@ -1,10 +1,26 @@
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from domain.limits import ID_MAX_LENGTH, LOGIN_MAX_LENGTH, NAME_MAX_LENGTH
 
 class Base(DeclarativeBase):
     """Parent of all ORM classes. Base.metadata collects every table definition."""
+
+class UserRow(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(ID_MAX_LENGTH), primary_key=True)
+    login: Mapped[str] = mapped_column(String(LOGIN_MAX_LENGTH), nullable=False)
+    password_hash: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("login", name="uq_users_login"),
+        CheckConstraint("role IN ('USER', 'ADMIN')", name="ck_users_role"),
+        CheckConstraint("login = lower(login)", name="ck_users_login_lowercase"),
+    )
 
 class MemberRow(Base):
     __tablename__ = "members"
@@ -12,6 +28,11 @@ class MemberRow(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     type:Mapped[str] = mapped_column(String(16), nullable=False)
+    owner_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT", name="fk_members_owner_id_users"),
+        nullable=False,
+        index=True,
+    )
 
     # The database itself refuses any type other than these two
     __table_args__ = (
@@ -36,9 +57,6 @@ class ClassRow(Base):
         index=True,
     )
     trainer: Mapped[Optional[TrainerRow]] = relationship(viewonly=True, lazy="raise")
-    members: Mapped[list[MemberRow]] = relationship(
-        secondary="bookings", viewonly=True, lazy="raise", order_by=MemberRow.id
-    )
 
     __table_args__ = (
         CheckConstraint("max_capacity > 0", name="ck_classes_max_capacity"),

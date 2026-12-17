@@ -6,7 +6,7 @@ from services.gym_service import GymService
 
 def make_booked_member(service: GymService, member_type: str = "BASIC"):
     """A member booked into a fresh source class, plus an empty target class."""
-    member = service.create_member("Vera", member_type)
+    member = service.create_member("Vera", member_type, "u-owner")
     source = service.create_class("Source", 5)
     target = service.create_class("Target", 5)
     service.book_class(member.id, source.id)
@@ -39,7 +39,7 @@ def test_basic_member_at_their_limit_can_still_transfer(service: GymService):
 
 def test_transfer_does_not_touch_other_members(service: GymService):
     member, source, target = make_booked_member(service)
-    other = service.create_member("Other", "BASIC")
+    other = service.create_member("Other", "BASIC", "u-owner")
     service.book_class(other.id, source.id)
 
     service.transfer_booking(member.id, source.id, target.id)
@@ -52,7 +52,7 @@ def test_transfer_does_not_touch_other_members(service: GymService):
 def test_transfer_into_a_full_class_changes_nothing(service: GymService):
     member, source, _ = make_booked_member(service)
     full = service.create_class("Full", 1)
-    service.book_class(service.create_member("Other", "BASIC").id, full.id)
+    service.book_class(service.create_member("Other", "BASIC", "u-owner").id, full.id)
 
     with pytest.raises(RuleViolationError, match="is full"):
         service.transfer_booking(member.id, source.id, full.id)
@@ -62,7 +62,7 @@ def test_transfer_into_a_full_class_changes_nothing(service: GymService):
 
 
 def test_transfer_when_not_enrolled_in_source_changes_nothing(service: GymService):
-    member = service.create_member("Vera", "BASIC")
+    member = service.create_member("Vera", "BASIC", "u-owner")
     source = service.create_class("Source", 5)
     target = service.create_class("Target", 5)
 
@@ -73,7 +73,7 @@ def test_transfer_when_not_enrolled_in_source_changes_nothing(service: GymServic
 
 
 def test_transfer_to_a_class_the_member_already_attends_changes_nothing(service: GymService):
-    member = service.create_member("Vera", "PREMIUM")
+    member = service.create_member("Vera", "PREMIUM", "u-owner")
     source = service.create_class("Source", 5)
     target = service.create_class("Target", 5)
     service.book_class(member.id, source.id)

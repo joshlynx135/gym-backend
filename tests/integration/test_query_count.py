@@ -25,7 +25,7 @@ def seed_classes(make_service, class_count: int) -> None:
     """5 trainers, 40 PREMIUM members and class_count classes with 2 bookings each."""
     service = make_service()
     trainers = [service.create_trainer(f"Trainer {i}") for i in range(5)]
-    members = [service.create_member(f"Member {i}", "PREMIUM") for i in range(40)]
+    members = [service.create_member(f"Member {i}", "PREMIUM", "u-owner") for i in range(40)]
     for number in range(class_count):
         workout = service.create_class(f"Class {number}", 10, trainer_id=trainers[number % 5].id)
         for offset in (0, 1):

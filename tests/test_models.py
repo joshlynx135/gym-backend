@@ -6,15 +6,15 @@ from domain.models import BasicMember, Member, PremiumMember, WorkoutClass
 
 # members
 def test_member_types_behave_differently():
-    assert BasicMember("m-1", "A").get_max_bookings() == 1
-    assert PremiumMember("m-2", "B").get_max_bookings() == 3
+    assert BasicMember("m-1", "A", "u-1").get_max_bookings() == 1
+    assert PremiumMember("m-2", "B", "u-1").get_max_bookings() == 3
 
 
 def test_member_to_dict_exposes_clean_type_label():
     # Regression test: the API once leaked the Python class name "BasicMember"
-    data = BasicMember("m-1", "Vincent").to_dict()
+    data = BasicMember("m-1", "Vincent", "u-1").to_dict()
 
-    assert data == {"id": "m-1", "name": "Vincent", "type": "BASIC", "max_bookings": 1}
+    assert data == {"id": "m-1", "name": "Vincent", "type": "BASIC", "max_bookings": 1, "owner_id": "u-1"}
 
 
 def test_abstract_member_cannot_be_instantiated():

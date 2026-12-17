@@ -105,11 +105,12 @@ class GymService:
     
     # ---- Members ----
     @transactional
-    def create_member(self, name: str, member_type: str) -> Member:
+    def create_member(self, name: str, member_type: str, owner_id: str) -> Member:
         clean_name = self._validate_non_empty_string(name, "Member name")
         target_type = self._validate_member_type(member_type)
+        clean_owner = self._validate_non_empty_string(owner_id, "Owner id", ID_MAX_LENGTH)
 
-        member = build_member(self.repo.next_member_id(), clean_name, target_type)
+        member = build_member(self.repo.next_member_id(), clean_name, target_type, clean_owner)
         self.repo.save_member(member)
         return member
 
@@ -135,7 +136,7 @@ class GymService:
         if new_type is not None:
             target_type = self._validate_member_type(new_type)
             if target_type != member.type_name:
-                replacement = build_member(member_id, clean_name, target_type)
+                replacement = build_member(member_id, clean_name, target_type, member.owner_id)
                 current_bookings = self.repo.count_bookings_of_member(member_id)
                 if current_bookings > replacement.get_max_bookings():
                     raise RuleViolationError(
@@ -226,10 +227,10 @@ class GymService:
             raise ValidationError("trainer_id must be a string.")
 
     @transactional
-    def list_members(self, member_type: Optional[str] = None) -> list[Member]:
+    def list_members(self, member_type: Optional[str] = None, owner_id: Optional[str] = None) -> list[Member]:
         if member_type is not None:
             member_type = self._validate_member_type(member_type, "Filter type")
-        return self.repo.list_members(member_type)
+        return self.repo.list_members(member_type, owner_id)
 
     @transactional
     def list_classes(
@@ -240,10 +241,14 @@ class GymService:
 
     @transactional
     def list_class_details(
-        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
+        self,
+        min_capacity: Optional[int] = None,
+        trainer_id: Optional[str] = None,
+        member_owner_id: Optional[str] = None,
     ) -> list[ClassDetails]:
         self._validate_class_filters(min_capacity, trainer_id)
-        return self.repo.list_class_details(min_capacity, trainer_id)
+        return self.repo.list_class_details(min_capacity, trainer_id, member_owner_id)
+    
     @transactional
     def update_class(
         self, class_id: str, new_name: Optional[str] = None, new_capacity: Optional[int] = None

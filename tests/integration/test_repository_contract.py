@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from domain.models import PremiumMember, Trainer, WorkoutClass, build_member
+from domain.models import PremiumMember, Trainer, User, WorkoutClass, build_member
 from repositories.database import create_session_factory
 from repositories.in_memory import InMemoryGymRepository
 from repositories.sql_repository import SqlGymRepository
@@ -25,8 +25,7 @@ def repo(request):
 
 
 def add_member(repo, member_id: str, name: str = "Member", member_type: str = "BASIC"):
-    repo.save_member(build_member(member_id, name, member_type))
-
+    repo.save_member(build_member(member_id, name, member_type, "u-owner"))
 
 #  ids
 def test_generated_ids_have_the_documented_format(repo):
@@ -267,3 +266,50 @@ def test_class_details_can_be_filtered(repo):
     assert [d.workout_class.id for d in details] == ["c-1"]
     assert details[0].trainer.name == "Anna"
     assert [m.id for m in details[0].members] == ["m-1"]
+
+def test_users_can_be_saved_found_and_listed(repo):
+    repo.save_user(User("u-1", "alice", "USER", "hash-1"))
+    repo.save_user(User("u-2", "root", "ADMIN", "hash-2"))
+
+    assert repo.get_user("u-1").login == "alice"
+    assert repo.get_user_by_login("root").id == "u-2"
+    assert repo.get_user_by_login("nobody") is None
+    assert [user.id for user in repo.list_admins()] == ["u-2"]
+    assert {"u-1", "u-2"} <= {user.id for user in repo.list_users()}
+
+    repo.save_user(User("u-1", "alice", "ADMIN", None))
+    assert repo.get_user("u-1").role == "ADMIN"
+    assert repo.get_user("u-1").password_hash is None
+
+
+def test_members_of_a_user_can_be_counted_filtered_and_reassigned(repo):
+    repo.save_user(User("u-1", "alice"))
+    repo.save_user(User("u-2", "bob"))
+    repo.save_member(build_member("m-1", "A", "BASIC", "u-1"))
+    repo.save_member(build_member("m-2", "B", "PREMIUM", "u-1"))
+    repo.save_member(build_member("m-3", "C", "BASIC", "u-2"))
+
+    assert repo.count_members_of_user("u-1") == 2
+    assert {m.id for m in repo.list_members(owner_id="u-1")} == {"m-1", "m-2"}
+    assert {m.id for m in repo.list_members("BASIC", "u-1")} == {"m-1"}
+
+    assert repo.reassign_members("u-1", "u-2") == 2
+
+    assert repo.count_members_of_user("u-1") == 0
+    assert repo.get_member("m-1").owner_id == "u-2"
+    repo.delete_user("u-1")
+    assert repo.get_user("u-1") is None
+
+
+def test_class_details_can_show_only_the_members_of_one_owner(repo):
+    repo.save_user(User("u-1", "alice"))
+    repo.save_member(build_member("m-1", "A", "BASIC", "u-1"))
+    repo.save_member(build_member("m-2", "B", "BASIC", "u-owner"))
+    repo.save_class(WorkoutClass("c-1", "Yoga", 5, enrolled_member_ids=["m-1", "m-2"]))
+
+    everyone = repo.list_class_details()[0]
+    only_alice = repo.list_class_details(member_owner_id="u-1")[0]
+
+    assert {m.id for m in everyone.members} == {"m-1", "m-2"}
+    assert [m.id for m in only_alice.members] == ["m-1"]
+    assert only_alice.enrolled == 2
