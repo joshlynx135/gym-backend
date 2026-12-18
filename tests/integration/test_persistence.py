@@ -1,6 +1,7 @@
 import pytest
 
 from domain.exceptions import NotFoundError, RuleViolationError
+from domain.models import User
 from repositories.database import create_db_engine, create_session_factory
 from repositories.sql_repository import SqlGymRepository
 from services.gym_service import GymService
@@ -42,7 +43,7 @@ def test_data_survives_an_application_restart(make_service, database_url):
     try:
         session = create_session_factory(restarted_engine)()
         try:
-            restarted_service = GymService(SqlGymRepository(session))
+            restarted_service = GymService(SqlGymRepository(session), User("u-admin", "admin"))
             assert restarted_service.get_member(created.id).name == "Vera"
         finally:
             session.close()

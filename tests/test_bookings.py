@@ -141,3 +141,19 @@ def test_cancel_with_unknown_member_or_class_raises_not_found(service: GymServic
 def test_cancel_with_non_string_ids_is_rejected(service: GymService):
     with pytest.raises(ValidationError):
         service.cancel_booking(None, "c-1")
+
+@pytest.mark.parametrize("member_id, class_id", [(None, "c-1"), ("m-1", None), (1, 2), ("m-1", 5)])
+def test_cancel_with_malformed_ids_is_a_validation_error_before_any_lookup(service, member_id, class_id):
+    with pytest.raises(ValidationError):
+        service.cancel_booking(member_id, class_id)
+
+
+@pytest.mark.parametrize(
+    "member_id, from_id, to_id",
+    [("m-1", None, "c-2"), ("m-1", "c-1", 7), (3, "c-1", "c-2"), ("m-1", "c-1", "c-1")],
+)
+def test_transfer_with_malformed_ids_is_a_validation_error_before_any_lookup(
+    service, member_id, from_id, to_id
+):
+    with pytest.raises(ValidationError):
+        service.transfer_booking(member_id, from_id, to_id)

@@ -5,8 +5,10 @@ from contextlib import contextmanager
 from typing import Optional
 
 from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from domain.exceptions import RuleViolationError
 from domain.models import ROLE_ADMIN, ClassDetails, Member, Trainer, User, WorkoutClass, build_member
 from repositories.orm import BookingRow, ClassRow, MemberRow, TrainerRow, UserRow
 
@@ -226,15 +228,20 @@ class SqlGymRepository:
 
     def save_user(self, user: User) -> None:
         row = self._session.get(UserRow, user.id)
-        if row is None:
-            self._session.add(
-                UserRow(id=user.id, login=user.login, password_hash=user.password_hash, role=user.role)
-            )
-        else:
-            row.login = user.login
-            row.password_hash = user.password_hash
-            row.role = user.role
-        self._session.flush()
+        try:
+            if row is None:
+                self._session.add(
+                    UserRow(id=user.id, login=user.login, password_hash=user.password_hash, role=user.role)
+                )
+            else:
+                row.login = user.login
+                row.password_hash = user.password_hash
+                row.role = user.role
+            self._session.flush()
+        except IntegrityError as error:
+            if getattr(error.orig.diag, "constraint_name", None) == "uq_users_login":
+                raise RuleViolationError("Login is already taken.") from error
+            raise
 
     def get_user(self, user_id: str, *, for_update: bool = False) -> Optional[User]:
         statement = self._locked(select(UserRow).where(UserRow.id == user_id), for_update)

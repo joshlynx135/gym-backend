@@ -3,6 +3,7 @@ import uuid
 from typing import Optional
 from collections.abc import Iterator
 from contextlib import contextmanager
+from domain.exceptions import RuleViolationError
 from domain.models import ClassDetails, Member, Trainer, User, WorkoutClass
 
 class InMemoryGymRepository:
@@ -147,6 +148,9 @@ class InMemoryGymRepository:
         return self._new_id("u", self._users)
 
     def save_user(self, user: User) -> None:
+        for other in self._users.values():
+            if other.login == user.login and other.id != user.id:
+                raise RuleViolationError("Login is already taken.")
         self._users[user.id] = copy.deepcopy(user)
 
     def get_user(self, user_id: str, *, for_update: bool = False) -> Optional[User]:

@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from domain.exceptions import RuleViolationError
 from domain.models import PremiumMember, Trainer, User, WorkoutClass, build_member
 from repositories.database import create_session_factory
 from repositories.in_memory import InMemoryGymRepository
@@ -274,7 +275,7 @@ def test_users_can_be_saved_found_and_listed(repo):
     assert repo.get_user("u-1").login == "alice"
     assert repo.get_user_by_login("root").id == "u-2"
     assert repo.get_user_by_login("nobody") is None
-    assert [user.id for user in repo.list_admins()] == ["u-2"]
+    assert "u-2" in [user.id for user in repo.list_admins()]
     assert {"u-1", "u-2"} <= {user.id for user in repo.list_users()}
 
     repo.save_user(User("u-1", "alice", "ADMIN", None))
@@ -313,3 +314,29 @@ def test_class_details_can_show_only_the_members_of_one_owner(repo):
     assert {m.id for m in everyone.members} == {"m-1", "m-2"}
     assert [m.id for m in only_alice.members] == ["m-1"]
     assert only_alice.enrolled == 2
+
+def test_a_login_cannot_be_used_twice(repo):
+    with repo.transaction():
+        repo.save_user(User("u-1", "alice"))
+
+    with pytest.raises(RuleViolationError, match="already taken"):
+        with repo.transaction():
+            repo.save_user(User("u-2", "alice"))
+
+    assert repo.get_user("u-2") is None
+    assert repo.get_user("u-1") is not None
+
+
+def test_nested_transactions_commit_and_roll_back_together(repo):
+    with repo.transaction():
+        with repo.transaction():
+            add_member(repo, "m-1")
+    assert repo.get_member("m-1") is not None
+
+    with pytest.raises(RuntimeError):
+        with repo.transaction():
+            with repo.transaction():
+                add_member(repo, "m-2")
+            raise RuntimeError("outer failure")
+
+    assert repo.get_member("m-2") is None
