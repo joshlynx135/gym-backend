@@ -2,7 +2,6 @@ import uuid
 from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Optional
 
 from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from domain.exceptions import RuleViolationError
 from domain.models import ROLE_ADMIN, ClassDetails, Member, Trainer, User, WorkoutClass, build_member
 from repositories.orm import BookingRow, ClassRow, MemberRow, TrainerRow, UserRow
+
 
 class SqlGymRepository:
     """PostgreSQL repository, following the same contract as the in-memory one.
@@ -49,12 +49,14 @@ class SqlGymRepository:
     def _to_member(row: MemberRow) -> Member:
         return build_member(row.id, row.name, row.type, row.owner_id)
 
-
     @staticmethod
     def _to_class(row: ClassRow, member_ids: list[str]) -> WorkoutClass:
         return WorkoutClass(
-            row.id, row.name, row.max_capacity,
-            enrolled_member_ids=member_ids, trainer_id=row.trainer_id,
+            row.id,
+            row.name,
+            row.max_capacity,
+            enrolled_member_ids=member_ids,
+            trainer_id=row.trainer_id,
         )
 
     def _new_id(self, prefix: str, row_type: type) -> str:
@@ -83,7 +85,7 @@ class SqlGymRepository:
             row.owner_id = member.owner_id
         self._session.flush()
 
-    def get_member(self, member_id: str, *, for_update: bool = False) -> Optional[Member]:
+    def get_member(self, member_id: str, *, for_update: bool = False) -> Member | None:
         statement = self._locked(select(MemberRow).where(MemberRow.id == member_id), for_update)
         row = self._session.execute(statement).scalar_one_or_none()
         return self._to_member(row) if row is not None else None
@@ -107,11 +109,11 @@ class SqlGymRepository:
         else:
             row.name = workout_class.name
             row.max_capacity = workout_class.max_capacity
-            row.trainer_id = workout_class.trainer_id 
+            row.trainer_id = workout_class.trainer_id
         self._session.flush()  # the class row must exist before bookings can reference it
         self._sync_bookings(workout_class.id, set(workout_class.enrolled_members_ids))
 
-    def get_class(self, class_id: str, *, for_update: bool = False) -> Optional[WorkoutClass]:
+    def get_class(self, class_id: str, *, for_update: bool = False) -> WorkoutClass | None:
         statement = self._locked(select(ClassRow).where(ClassRow.id == class_id), for_update)
         row = self._session.execute(statement).scalar_one_or_none()
         if row is None:
@@ -134,9 +136,7 @@ class SqlGymRepository:
             conditions.append(ClassRow.trainer_id == trainer_id)
         return conditions
 
-    def list_members(
-        self, member_type: Optional[str] = None, owner_id: Optional[str] = None
-    ) -> list[Member]:
+    def list_members(self, member_type: str | None = None, owner_id: str | None = None) -> list[Member]:
         statement = select(MemberRow).order_by(MemberRow.id)
         if member_type is not None:
             statement = statement.where(MemberRow.type == member_type)
@@ -145,13 +145,9 @@ class SqlGymRepository:
         rows = self._session.execute(statement).scalars().all()
         return [self._to_member(row) for row in rows]
 
-    def list_classes(
-        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
-    ) -> list[WorkoutClass]:
+    def list_classes(self, min_capacity: int | None = None, trainer_id: str | None = None) -> list[WorkoutClass]:
         conditions = self._class_conditions(min_capacity, trainer_id)
-        rows = self._session.execute(
-            select(ClassRow).where(*conditions).order_by(ClassRow.id)
-        ).scalars().all()
+        rows = self._session.execute(select(ClassRow).where(*conditions).order_by(ClassRow.id)).scalars().all()
 
         rosters: dict[str, list[str]] = defaultdict(list)
         pairs = self._session.execute(
@@ -167,15 +163,12 @@ class SqlGymRepository:
 
     def list_class_details(
         self,
-        min_capacity: Optional[int] = None,
-        trainer_id: Optional[str] = None,
-        member_owner_id: Optional[str] = None,
+        min_capacity: int | None = None,
+        trainer_id: str | None = None,
+        member_owner_id: str | None = None,
     ) -> list[ClassDetails]:
         enrolled = (
-            select(func.count())
-            .select_from(BookingRow)
-            .where(BookingRow.class_id == ClassRow.id)
-            .scalar_subquery()
+            select(func.count()).select_from(BookingRow).where(BookingRow.class_id == ClassRow.id).scalar_subquery()
         )
         statement = (
             select(ClassRow, enrolled)
@@ -243,12 +236,12 @@ class SqlGymRepository:
                 raise RuleViolationError("Login is already taken.") from error
             raise
 
-    def get_user(self, user_id: str, *, for_update: bool = False) -> Optional[User]:
+    def get_user(self, user_id: str, *, for_update: bool = False) -> User | None:
         statement = self._locked(select(UserRow).where(UserRow.id == user_id), for_update)
         row = self._session.execute(statement).scalar_one_or_none()
         return self._to_user(row) if row is not None else None
 
-    def get_user_by_login(self, login: str, *, for_update: bool = False) -> Optional[User]:
+    def get_user_by_login(self, login: str, *, for_update: bool = False) -> User | None:
         statement = self._locked(select(UserRow).where(UserRow.login == login), for_update)
         row = self._session.execute(statement).scalar_one_or_none()
         return self._to_user(row) if row is not None else None
@@ -258,9 +251,7 @@ class SqlGymRepository:
         return [self._to_user(row) for row in rows]
 
     def list_admins(self, *, for_update: bool = False) -> list[User]:
-        statement = self._locked(
-            select(UserRow).where(UserRow.role == ROLE_ADMIN).order_by(UserRow.id), for_update
-        )
+        statement = self._locked(select(UserRow).where(UserRow.role == ROLE_ADMIN).order_by(UserRow.id), for_update)
         return [self._to_user(row) for row in self._session.execute(statement).scalars().all()]
 
     def delete_user(self, user_id: str) -> None:
@@ -308,7 +299,7 @@ class SqlGymRepository:
             row.name = trainer.name
         self._session.flush()
 
-    def get_trainer(self, trainer_id: str, *, for_update: bool = False) -> Optional[Trainer]:
+    def get_trainer(self, trainer_id: str, *, for_update: bool = False) -> Trainer | None:
         statement = self._locked(select(TrainerRow).where(TrainerRow.id == trainer_id), for_update)
         row = self._session.execute(statement).scalar_one_or_none()
         return Trainer(row.id, row.name) if row is not None else None

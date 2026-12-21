@@ -17,8 +17,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
@@ -26,3 +27,10 @@ pythonpath = ["."]
 markers = [
     "integration: tests that need a running PostgreSQL (docker compose up -d --wait)",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "SIM", "PIE"]

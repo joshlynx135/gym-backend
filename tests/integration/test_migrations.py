@@ -20,7 +20,7 @@ def test_fresh_install_creates_the_whole_schema(migration_database_url):
     finally:
         engine.dispose()
 
-    assert APP_TABLES <= tables
+    assert tables >= APP_TABLES
     assert version == latest_revision()
 
 
@@ -71,7 +71,7 @@ def test_migrations_can_be_reverted_and_applied_again(migration_database_url):
         engine.dispose()
 
     assert tables_after_downgrade.isdisjoint(APP_TABLES)
-    assert APP_TABLES <= tables_after_upgrade
+    assert tables_after_upgrade >= APP_TABLES
 
 
 def test_orm_models_match_the_migrated_schema(migration_database_url):
@@ -87,6 +87,7 @@ def test_orm_models_match_the_migrated_schema(migration_database_url):
         engine.dispose()
 
     assert differences == []
+
 
 def test_upgrade_gives_existing_members_to_a_locked_legacy_account(migration_database_url):
     upgrade_schema(migration_database_url, "0002")

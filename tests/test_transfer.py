@@ -130,6 +130,7 @@ def test_transfer_with_non_string_ids_is_rejected(service: GymService, member_id
     with pytest.raises(ValidationError):
         service.transfer_booking(member_id, from_id, to_id)
 
+
 def test_failure_during_the_second_write_of_a_transfer_leaves_the_data_unchanged(service, repo, monkeypatch):
     member, source, target = make_booked_member(service)
     real_save_class = repo.save_class

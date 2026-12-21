@@ -1,18 +1,22 @@
 class GymError(Exception):
-    """Base class for all Gym-related errors."""
-    pass
+    """Base class for all errors raised by the gym domain."""
+
+
 class NotFoundError(GymError):
-    """Raised when a  we cant find a member or class."""
-    pass
+    """A member, class, trainer or user does not exist."""
+
+
 class RuleViolationError(GymError):
-    """Raised when a rule violation occurs."""
-    pass
+    """The operation breaks a rule of the domain."""
+
+
 class ValidationError(GymError):
-    """Raised when input is malformed or has the wrong type/shape."""
-    pass
+    """The input is malformed or has the wrong type or shape."""
+
+
 class AuthenticationError(GymError):
-    """Raised when the caller could not be identified."""
+    """The caller could not be identified."""
 
 
 class PermissionDeniedError(GymError):
-    """Raised when the caller is not allowed to do this."""
+    """The caller is not allowed to do this."""

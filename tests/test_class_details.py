@@ -55,9 +55,7 @@ def test_details_support_the_same_filters_as_the_plain_list(service: GymService)
 
     assert {d.workout_class.name for d in service.list_class_details(min_capacity=10)} == {"Large", "Boxing"}
     assert {d.workout_class.name for d in service.list_class_details(trainer_id=anna.id)} == {"Small", "Large"}
-    assert {
-        d.workout_class.name for d in service.list_class_details(min_capacity=10, trainer_id=anna.id)
-    } == {"Large"}
+    assert {d.workout_class.name for d in service.list_class_details(min_capacity=10, trainer_id=anna.id)} == {"Large"}
 
 
 @pytest.mark.parametrize("bad_filter", ["10", 2.5, True])

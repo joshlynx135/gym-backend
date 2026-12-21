@@ -1,5 +1,5 @@
 from domain.exceptions import NotFoundError, PermissionDeniedError, RuleViolationError, ValidationError
-from domain.models import ROLE_ADMIN, User
+from domain.models import User
 from services import validation
 from services.common import ActingService, transactional
 
@@ -12,7 +12,7 @@ class UserAdminService(ActingService):
         return user
 
     def _lock_administrators(self) -> list[User]:
-        actor = self._current_actor()
+        actor = self._require_admin()
         admins = self.repo.list_admins(for_update=True)
         if actor.id not in {admin.id for admin in admins}:
             raise PermissionDeniedError("This operation requires the ADMIN role.")

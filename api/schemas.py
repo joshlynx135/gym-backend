@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StrictInt, field_validator
 
@@ -18,7 +18,7 @@ def _upper(value):
 class MemberCreate(BaseModel):
     name: Name
     type: MemberType
-    owner_id: Optional[Identifier] = None
+    owner_id: Identifier | None = None
 
     @field_validator("type", mode="before")
     @classmethod
@@ -27,9 +27,9 @@ class MemberCreate(BaseModel):
 
 
 class MemberUpdate(BaseModel):
-    name: Optional[Name] = None
-    type: Optional[MemberType] = None
-    owner_id: Optional[Identifier] = None
+    name: Name | None = None
+    type: MemberType | None = None
+    owner_id: Identifier | None = None
 
     @field_validator("type", mode="before")
     @classmethod
@@ -40,12 +40,12 @@ class MemberUpdate(BaseModel):
 class ClassCreate(BaseModel):
     name: Name
     max_capacity: Capacity
-    trainer_id: Optional[Identifier] = None
+    trainer_id: Identifier | None = None
 
 
 class ClassUpdate(BaseModel):
-    name: Optional[Name] = None
-    max_capacity: Optional[Capacity] = None
+    name: Name | None = None
+    max_capacity: Capacity | None = None
 
 
 class TrainerCreate(BaseModel):
@@ -53,7 +53,7 @@ class TrainerCreate(BaseModel):
 
 
 class TrainerUpdate(BaseModel):
-    name: Optional[Name] = None
+    name: Name | None = None
 
 
 class TrainerAssign(BaseModel):

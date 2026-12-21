@@ -1,5 +1,3 @@
-from typing import Optional
-
 from fastapi import APIRouter, status
 
 from api.dependencies import ServiceDep
@@ -14,7 +12,7 @@ def create_member(data: MemberCreate, service: ServiceDep):
 
 
 @router.get("")
-def list_members(service: ServiceDep, type: Optional[str] = None, owner_id: Optional[str] = None):
+def list_members(service: ServiceDep, type: str | None = None, owner_id: str | None = None):
     return [member.to_dict() for member in service.list_members(member_type=type, owner_id=owner_id)]
 
 
@@ -25,9 +23,7 @@ def get_member(member_id: str, service: ServiceDep):
 
 @router.put("/{member_id}")
 def update_member(member_id: str, data: MemberUpdate, service: ServiceDep):
-    updated = service.update_member(
-        member_id, new_name=data.name, new_type=data.type, new_owner_id=data.owner_id
-    )
+    updated = service.update_member(member_id, new_name=data.name, new_type=data.type, new_owner_id=data.owner_id)
     return updated.to_dict()
 
 

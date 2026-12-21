@@ -96,7 +96,6 @@ def test_a_trainer_in_use_cannot_be_deleted_and_stays_stored(make_service):
     assert make_service().get_trainer(trainer.id).name == "Anna"
 
 
-
 @pytest.mark.parametrize("round_number", [1, 2])
 def test_each_test_starts_with_empty_tables(make_service, round_number):
     service = make_service()

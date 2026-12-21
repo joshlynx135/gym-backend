@@ -1,10 +1,11 @@
 import copy
 import uuid
-from typing import Optional
 from collections.abc import Iterator
 from contextlib import contextmanager
+
 from domain.exceptions import RuleViolationError
 from domain.models import ClassDetails, Member, Trainer, User, WorkoutClass
+
 
 class InMemoryGymRepository:
     """Dictionary-based repository used by the unit tests.
@@ -17,10 +18,10 @@ class InMemoryGymRepository:
         self._members: dict[str, Member] = {}
         self._classes: dict[str, WorkoutClass] = {}
         self._trainers: dict[str, Trainer] = {}
-        self._users: dict[str, User] = {} 
+        self._users: dict[str, User] = {}
         self._depth = 0
-        
-    #ID generation 
+
+    # ID generation
     @staticmethod
     def _new_id(prefix: str, existing: dict) -> str:
         while True:
@@ -34,11 +35,11 @@ class InMemoryGymRepository:
     def next_class_id(self) -> str:
         return self._new_id("c", self._classes)
 
-    #Members 
+    # Members
     def save_member(self, member: Member) -> None:
         self._members[member.id] = copy.deepcopy(member)
 
-    def get_member(self, member_id: str, *, for_update: bool = False) -> Optional[Member]:
+    def get_member(self, member_id: str, *, for_update: bool = False) -> Member | None:
         member = self._members.get(member_id)
         return copy.deepcopy(member) if member is not None else None
 
@@ -48,9 +49,7 @@ class InMemoryGymRepository:
             trainer_id is None or workout_class.trainer_id == trainer_id
         )
 
-    def list_members(
-        self, member_type: Optional[str] = None, owner_id: Optional[str] = None
-    ) -> list[Member]:
+    def list_members(self, member_type: str | None = None, owner_id: str | None = None) -> list[Member]:
         return [
             copy.deepcopy(member)
             for member in self._members.values()
@@ -58,14 +57,13 @@ class InMemoryGymRepository:
             and (owner_id is None or member.owner_id == owner_id)
         ]
 
-    def list_classes(
-        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
-    ) -> list[WorkoutClass]:
+    def list_classes(self, min_capacity: int | None = None, trainer_id: str | None = None) -> list[WorkoutClass]:
         return [
             copy.deepcopy(workout_class)
             for workout_class in self._classes.values()
             if self._matches(workout_class, min_capacity, trainer_id)
         ]
+
     def delete_member(self, member_id: str) -> None:
         self._members.pop(member_id, None)
         # Imitates ON DELETE CASCADE of the SQL schema: remove the member's bookings
@@ -73,11 +71,11 @@ class InMemoryGymRepository:
             if workout_class.is_enrolled(member_id):
                 workout_class.unenroll(member_id)
 
-    #Classes 
+    # Classes
     def save_class(self, workout_class: WorkoutClass) -> None:
         self._classes[workout_class.id] = copy.deepcopy(workout_class)
 
-    def get_class(self, class_id: str, *, for_update: bool = False) -> Optional[WorkoutClass]:
+    def get_class(self, class_id: str, *, for_update: bool = False) -> WorkoutClass | None:
         workout_class = self._classes.get(class_id)
         return copy.deepcopy(workout_class) if workout_class is not None else None
 
@@ -89,14 +87,14 @@ class InMemoryGymRepository:
     def count_bookings_of_member(self, member_id: str) -> int:
         return sum(1 for workout_class in self._classes.values() if workout_class.is_enrolled(member_id))
 
-    # Trainers 
+    # Trainers
     def next_trainer_id(self) -> str:
         return self._new_id("t", self._trainers)
 
     def save_trainer(self, trainer: Trainer) -> None:
         self._trainers[trainer.id] = copy.deepcopy(trainer)
 
-    def get_trainer(self, trainer_id: str, *, for_update: bool = False) -> Optional[Trainer]:
+    def get_trainer(self, trainer_id: str, *, for_update: bool = False) -> Trainer | None:
         trainer = self._trainers.get(trainer_id)
         return copy.deepcopy(trainer) if trainer is not None else None
 
@@ -109,12 +107,12 @@ class InMemoryGymRepository:
     def count_classes_of_trainer(self, trainer_id: str) -> int:
         return sum(1 for workout_class in self._classes.values() if workout_class.trainer_id == trainer_id)
 
-    # Read models 
+    # Read models
     def list_class_details(
         self,
-        min_capacity: Optional[int] = None,
-        trainer_id: Optional[str] = None,
-        member_owner_id: Optional[str] = None,
+        min_capacity: int | None = None,
+        trainer_id: str | None = None,
+        member_owner_id: str | None = None,
     ) -> list[ClassDetails]:
         details = []
         for workout_class in sorted(self._classes.values(), key=lambda c: c.id):
@@ -153,11 +151,11 @@ class InMemoryGymRepository:
                 raise RuleViolationError("Login is already taken.")
         self._users[user.id] = copy.deepcopy(user)
 
-    def get_user(self, user_id: str, *, for_update: bool = False) -> Optional[User]:
+    def get_user(self, user_id: str, *, for_update: bool = False) -> User | None:
         user = self._users.get(user_id)
         return copy.deepcopy(user) if user is not None else None
 
-    def get_user_by_login(self, login: str, *, for_update: bool = False) -> Optional[User]:
+    def get_user_by_login(self, login: str, *, for_update: bool = False) -> User | None:
         for user in self._users.values():
             if user.login == login:
                 return copy.deepcopy(user)
@@ -182,7 +180,7 @@ class InMemoryGymRepository:
                 member.owner_id = to_user_id
                 moved += 1
         return moved
-    
+
     @contextmanager
     def transaction(self) -> Iterator[None]:
         self._depth += 1

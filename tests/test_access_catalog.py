@@ -23,9 +23,7 @@ def catalog_state(service):
     return classes, trainers
 
 
-@pytest.mark.parametrize(
-    "operation", [operation for _, operation in OPERATIONS], ids=[name for name, _ in OPERATIONS]
-)
+@pytest.mark.parametrize("operation", [operation for _, operation in OPERATIONS], ids=[name for name, _ in OPERATIONS])
 def test_users_cannot_manage_the_catalog_and_nothing_changes(as_alice, service, operation):
     trainer = service.create_trainer("Anna")
     workout = service.create_class("Yoga", 5, trainer_id=trainer.id)

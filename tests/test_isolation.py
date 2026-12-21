@@ -17,7 +17,7 @@ def test_returned_class_is_isolated_from_later_bookings(service: GymService):
 
     service.book_class(member.id, workout.id)
 
-    assert snapshot.enrolled_count == 0                       # the old snapshot did not change
+    assert snapshot.enrolled_count == 0  # the old snapshot did not change
     assert service.get_class(workout.id).enrolled_count == 1  # a fresh read sees the booking
 
 

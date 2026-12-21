@@ -1,5 +1,3 @@
-from typing import Optional
-
 from domain.exceptions import NotFoundError, PermissionDeniedError, RuleViolationError, ValidationError
 from domain.models import ClassDetails, Member, Trainer, User, WorkoutClass, build_member
 from services import validation
@@ -32,7 +30,7 @@ class GymService(ActingService):
         return member
 
     @transactional
-    def create_member(self, name: str, member_type: str, owner_id: Optional[str] = None) -> Member:
+    def create_member(self, name: str, member_type: str, owner_id: str | None = None) -> Member:
         actor = self._current_actor()
         clean_name = validation.text(name, "Member name")
         target_type = validation.member_type(member_type)
@@ -51,7 +49,7 @@ class GymService(ActingService):
         return self._owned_member(self._current_actor(), member_id)
 
     @transactional
-    def list_members(self, member_type: Optional[str] = None, owner_id: Optional[str] = None) -> list[Member]:
+    def list_members(self, member_type: str | None = None, owner_id: str | None = None) -> list[Member]:
         actor = self._current_actor()
         if member_type is not None:
             member_type = validation.member_type(member_type, "Filter type")
@@ -67,9 +65,9 @@ class GymService(ActingService):
     def update_member(
         self,
         member_id: str,
-        new_name: Optional[str] = None,
-        new_type: Optional[str] = None,
-        new_owner_id: Optional[str] = None,
+        new_name: str | None = None,
+        new_type: str | None = None,
+        new_owner_id: str | None = None,
     ) -> Member:
         actor = self._current_actor()
         new_owner = None
@@ -125,7 +123,7 @@ class GymService(ActingService):
         return self.repo.list_trainers()
 
     @transactional
-    def update_trainer(self, trainer_id: str, new_name: Optional[str] = None) -> Trainer:
+    def update_trainer(self, trainer_id: str, new_name: str | None = None) -> Trainer:
         self._require_admin()
         trainer = self._find_trainer(trainer_id, for_update=True)
         if new_name is None:
@@ -147,7 +145,7 @@ class GymService(ActingService):
         self.repo.delete_trainer(trainer.id)
 
     @transactional
-    def create_class(self, name: str, max_capacity: int, trainer_id: Optional[str] = None) -> WorkoutClass:
+    def create_class(self, name: str, max_capacity: int, trainer_id: str | None = None) -> WorkoutClass:
         self._require_admin()
         clean_name = validation.text(name, "Class name")
         clean_capacity = validation.capacity(max_capacity)
@@ -164,26 +162,20 @@ class GymService(ActingService):
         return self._find_class(class_id)
 
     @transactional
-    def list_classes(
-        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
-    ) -> list[WorkoutClass]:
+    def list_classes(self, min_capacity: int | None = None, trainer_id: str | None = None) -> list[WorkoutClass]:
         self._current_actor()
         validation.class_filters(min_capacity, trainer_id)
         return self.repo.list_classes(min_capacity, trainer_id)
 
     @transactional
-    def list_class_details(
-        self, min_capacity: Optional[int] = None, trainer_id: Optional[str] = None
-    ) -> list[ClassDetails]:
+    def list_class_details(self, min_capacity: int | None = None, trainer_id: str | None = None) -> list[ClassDetails]:
         actor = self._current_actor()
         validation.class_filters(min_capacity, trainer_id)
         visible_owner = None if actor.is_admin else actor.id
         return self.repo.list_class_details(min_capacity, trainer_id, visible_owner)
 
     @transactional
-    def update_class(
-        self, class_id: str, new_name: Optional[str] = None, new_capacity: Optional[int] = None
-    ) -> WorkoutClass:
+    def update_class(self, class_id: str, new_name: str | None = None, new_capacity: int | None = None) -> WorkoutClass:
         self._require_admin()
         workout_class = self._find_class(class_id, for_update=True)
         if new_name is None and new_capacity is None:

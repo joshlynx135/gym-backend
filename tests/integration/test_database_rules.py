@@ -136,11 +136,14 @@ def test_saving_a_class_with_an_unknown_member_is_refused_and_not_stored(make_se
 
     assert make_service().repo.get_class("c-1") is None
 
+
 def add_user(engine, user_id: str, login: str, role: str = "USER") -> None:
     execute(
         engine,
         "INSERT INTO users (id, login, password_hash, role) VALUES (:id, :login, NULL, :role)",
-        id=user_id, login=login, role=role,
+        id=user_id,
+        login=login,
+        role=role,
     )
 
 

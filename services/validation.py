@@ -11,7 +11,7 @@ from domain.limits import (
     PASSWORD_MIN_LENGTH,
 )
 
-LOGIN_PATTERN = re.compile("[a-z0-9][a-z0-9._-]{%d,%d}" % (LOGIN_MIN_LENGTH - 1, LOGIN_MAX_LENGTH - 1))
+LOGIN_PATTERN = re.compile(rf"[a-z0-9][a-z0-9._-]{{{LOGIN_MIN_LENGTH - 1},{LOGIN_MAX_LENGTH - 1}}}")
 MEMBER_TYPES = ("BASIC", "PREMIUM")
 ROLES = ("USER", "ADMIN")
 
@@ -64,9 +64,7 @@ def role(value) -> str:
 
 def class_filters(min_capacity, trainer_id) -> None:
     if min_capacity is not None and (
-        isinstance(min_capacity, bool)
-        or not isinstance(min_capacity, int)
-        or not 0 <= min_capacity <= CAPACITY_MAX
+        isinstance(min_capacity, bool) or not isinstance(min_capacity, int) or not 0 <= min_capacity <= CAPACITY_MAX
     ):
         raise ValidationError(f"min_capacity must be an integer between 0 and {CAPACITY_MAX}.")
     if trainer_id is not None:

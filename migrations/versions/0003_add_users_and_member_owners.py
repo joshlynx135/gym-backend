@@ -5,17 +5,17 @@ Revises: 0002
 Create Date: 2026-12-17 19:42:16.393728
 
 """
-from typing import Sequence, Union
 
-from alembic import op
+from collections.abc import Sequence
+
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '0003'
-down_revision: Union[str, Sequence[str], None] = '0002'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = "0003"
+down_revision: str | Sequence[str] | None = "0002"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -39,9 +39,7 @@ def upgrade() -> None:
     op.execute("UPDATE members SET owner_id = 'u-legacy' WHERE owner_id IS NULL")
     op.alter_column("members", "owner_id", existing_type=sa.String(length=32), nullable=False)
 
-    op.create_foreign_key(
-        "fk_members_owner_id_users", "members", "users", ["owner_id"], ["id"], ondelete="RESTRICT"
-    )
+    op.create_foreign_key("fk_members_owner_id_users", "members", "users", ["owner_id"], ["id"], ondelete="RESTRICT")
     op.create_index("ix_members_owner_id", "members", ["owner_id"])
 
 

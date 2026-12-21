@@ -266,7 +266,9 @@ def test_users_cannot_change_the_catalog(api, method, path, body):
     ).json()
     ids = {"class_id": workout["id"], "trainer_id": trainer["id"]}
     before = catalog(api)
-    payload = {key: value.format(**ids) if isinstance(value, str) else value for key, value in body.items()} if body else None
+    payload = (
+        {key: value.format(**ids) if isinstance(value, str) else value for key, value in body.items()} if body else None
+    )
 
     response = api.request(method, path.format(**ids), json=payload, auth=alice)
 
@@ -283,9 +285,7 @@ def test_users_can_read_the_catalog_and_admins_can_change_it(api):
     assert api.get(f"/api/classes/{workout['id']}", auth=alice).status_code == 200
     assert api.get("/api/trainers", auth=alice).status_code == 200
     assert api.get(f"/api/trainers/{trainer['id']}", auth=alice).status_code == 200
-    assigned = api.put(
-        f"/api/classes/{workout['id']}/trainer", json={"trainer_id": trainer["id"]}, auth=BOSS
-    )
+    assigned = api.put(f"/api/classes/{workout['id']}/trainer", json={"trainer_id": trainer["id"]}, auth=BOSS)
     assert assigned.json()["trainer_id"] == trainer["id"]
 
 

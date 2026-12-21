@@ -28,6 +28,7 @@ def repo(request):
 def add_member(repo, member_id: str, name: str = "Member", member_type: str = "BASIC"):
     repo.save_member(build_member(member_id, name, member_type, "u-owner"))
 
+
 #  ids
 def test_generated_ids_have_the_documented_format(repo):
     assert re.fullmatch(r"m-[0-9a-f]{8}", repo.next_member_id())
@@ -213,20 +214,21 @@ def test_work_inside_a_transaction_is_stored(repo):
 
     assert repo.get_member("m-1") is not None
 
+
 def test_a_failed_transaction_discards_everything_saved_in_it(repo):
     with repo.transaction():
         add_member(repo, "m-1", "Vera")
 
-    with pytest.raises(RuntimeError):
-        with repo.transaction():
-            add_member(repo, "m-2", "Sam")
-            repo.save_class(WorkoutClass("c-1", "Yoga", 5, enrolled_member_ids=["m-1"]))
-            repo.delete_member("m-1")
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), repo.transaction():
+        add_member(repo, "m-2", "Sam")
+        repo.save_class(WorkoutClass("c-1", "Yoga", 5, enrolled_member_ids=["m-1"]))
+        repo.delete_member("m-1")
+        raise RuntimeError("boom")
 
     assert repo.get_member("m-2") is None
     assert repo.get_class("c-1") is None
     assert repo.get_member("m-1") is not None
+
 
 def test_members_can_be_filtered_by_type(repo):
     add_member(repo, "m-1", "A", "BASIC")
@@ -267,6 +269,7 @@ def test_class_details_can_be_filtered(repo):
     assert [d.workout_class.id for d in details] == ["c-1"]
     assert details[0].trainer.name == "Anna"
     assert [m.id for m in details[0].members] == ["m-1"]
+
 
 def test_users_can_be_saved_found_and_listed(repo):
     repo.save_user(User("u-1", "alice", "USER", "hash-1"))
@@ -315,28 +318,26 @@ def test_class_details_can_show_only_the_members_of_one_owner(repo):
     assert [m.id for m in only_alice.members] == ["m-1"]
     assert only_alice.enrolled == 2
 
+
 def test_a_login_cannot_be_used_twice(repo):
     with repo.transaction():
         repo.save_user(User("u-1", "alice"))
 
-    with pytest.raises(RuleViolationError, match="already taken"):
-        with repo.transaction():
-            repo.save_user(User("u-2", "alice"))
+    with pytest.raises(RuleViolationError, match="already taken"), repo.transaction():
+        repo.save_user(User("u-2", "alice"))
 
     assert repo.get_user("u-2") is None
     assert repo.get_user("u-1") is not None
 
 
 def test_nested_transactions_commit_and_roll_back_together(repo):
-    with repo.transaction():
-        with repo.transaction():
-            add_member(repo, "m-1")
+    with repo.transaction(), repo.transaction():
+        add_member(repo, "m-1")
     assert repo.get_member("m-1") is not None
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError), repo.transaction():
         with repo.transaction():
-            with repo.transaction():
-                add_member(repo, "m-2")
-            raise RuntimeError("outer failure")
+            add_member(repo, "m-2")
+        raise RuntimeError("outer failure")
 
     assert repo.get_member("m-2") is None

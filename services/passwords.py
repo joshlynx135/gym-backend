@@ -2,7 +2,6 @@ import base64
 import hashlib
 import hmac
 import os
-from typing import Optional
 
 
 def _encode(raw: bytes) -> str:
@@ -25,7 +24,7 @@ class PasswordHasher:
         digest = self._derive(password, salt, self.n, self.r, self.p)
         return f"scrypt${self.n}${self.r}${self.p}${_encode(salt)}${_encode(digest)}"
 
-    def verify(self, password: str, stored: Optional[str]) -> bool:
+    def verify(self, password: str, stored: str | None) -> bool:
         try:
             _, n, r, p, salt, digest = (stored or self._dummy).split("$")
             expected = base64.b64decode(digest)

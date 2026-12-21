@@ -32,9 +32,7 @@ def test_logins_are_unique_regardless_of_case(accounts, login):
         accounts.register(login, PASSWORD)
 
 
-@pytest.mark.parametrize(
-    "login", ["", "ab", "a" * 33, "has space", "ünï", "-start", ".dot", "new\x00user", None, 5]
-)
+@pytest.mark.parametrize("login", ["", "ab", "a" * 33, "has space", "ünï", "-start", ".dot", "new\x00user", None, 5])
 def test_invalid_logins_are_rejected_and_nothing_is_stored(accounts, repo, login):
     before = len(repo.list_users())
 

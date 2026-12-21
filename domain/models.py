@@ -1,19 +1,18 @@
-from dataclasses import dataclass
-from typing import Optional
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+from dataclasses import dataclass
+
 from domain.exceptions import RuleViolationError
 
 
 class WorkoutClass:
-    
     def __init__(
         self,
         class_id: str,
         name: str,
         max_capacity: int,
         enrolled_member_ids: Iterable[str] = (),
-        trainer_id: Optional[str] = None,
+        trainer_id: str | None = None,
     ) -> None:
         self.id = class_id
         self.name = name
@@ -54,7 +53,7 @@ class WorkoutClass:
         self._enrolled_member_ids.remove(member_id)
 
     def resize(self, new_capacity: int) -> None:
-        #Change capacity Raises BEFORE changing anything if it would evict people.
+        # Change capacity Raises BEFORE changing anything if it would evict people.
         if new_capacity < self.enrolled_count:
             raise RuleViolationError("Cannot lower capacity below current enrollments.")
         self.max_capacity = new_capacity
@@ -77,9 +76,11 @@ class WorkoutClass:
             "trainer_id": self.trainer_id,
         }
 
+
 class Trainer:
     """A person who teaches classes."""
-    def __init__(self, trainer_id: str, name:str) -> None:
+
+    def __init__(self, trainer_id: str, name: str) -> None:
         self.id = trainer_id
         self.name = name
 
@@ -92,9 +93,7 @@ ROLE_ADMIN = "ADMIN"
 
 
 class User:
-    def __init__(
-        self, user_id: str, login: str, role: str = ROLE_USER, password_hash: Optional[str] = None
-    ) -> None:
+    def __init__(self, user_id: str, login: str, role: str = ROLE_USER, password_hash: str | None = None) -> None:
         self.id = user_id
         self.login = login
         self.role = role
@@ -106,7 +105,8 @@ class User:
 
     def to_dict(self) -> dict:
         return {"id": self.id, "login": self.login, "role": self.role}
-    
+
+
 class Member(ABC):
     type_name: str
 
@@ -142,6 +142,7 @@ class PremiumMember(Member):
     def get_max_bookings(self) -> int:
         return 3  # Premium members can hold up to 3 bookings at a time
 
+
 def build_member(member_id: str, name: str, member_type: str, owner_id: str) -> Member:
     if member_type == BasicMember.type_name:
         return BasicMember(member_id, name, owner_id)
@@ -149,10 +150,11 @@ def build_member(member_id: str, name: str, member_type: str, owner_id: str) -> 
         return PremiumMember(member_id, name, owner_id)
     raise ValueError(f"Unknown member type: {member_type}")
 
+
 @dataclass(frozen=True)
 class ClassDetails:
     workout_class: WorkoutClass
-    trainer: Optional[Trainer]
+    trainer: Trainer | None
     members: tuple[Member, ...]
     enrolled: int
 

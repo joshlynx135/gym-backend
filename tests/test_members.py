@@ -9,8 +9,8 @@ from services.gym_service import GymService
 def test_create_member_normalizes_input(service: GymService):
     member = service.create_member("  Vincent  ", "basic", "u-owner")
 
-    assert member.name == "Vincent"        # whitespace trimmed
-    assert member.type_name == "BASIC"     # lowercase input normalized
+    assert member.name == "Vincent"  # whitespace trimmed
+    assert member.type_name == "BASIC"  # lowercase input normalized
     assert member.id.startswith("m-")
     assert isinstance(member, BasicMember)
 
@@ -65,9 +65,9 @@ def test_list_members_filters_by_type(service: GymService):
     service.create_member("B", "BASIC", "u-owner")
     service.create_member("C", "PREMIUM", "u-owner")
 
-    assert len(service.list_members()) == 3                      # no filter
+    assert len(service.list_members()) == 3  # no filter
     assert len(service.list_members("PREMIUM")) == 1
-    assert len(service.list_members("basic")) == 2               # filter is case-insensitive
+    assert len(service.list_members("basic")) == 2  # filter is case-insensitive
 
 
 def test_list_members_rejects_invalid_filter(service: GymService):
@@ -151,8 +151,8 @@ def test_failed_update_changes_nothing(service: GymService):
         service.update_member(member.id, new_name="Renamed", new_type="BASIC")
 
     unchanged = service.get_member(member.id)
-    assert unchanged.name == "Vera"            # the rename was NOT applied
-    assert unchanged.type_name == "PREMIUM"    # the downgrade was NOT applied
+    assert unchanged.name == "Vera"  # the rename was NOT applied
+    assert unchanged.type_name == "PREMIUM"  # the downgrade was NOT applied
 
 
 def test_update_with_invalid_type_does_not_apply_valid_name(service: GymService):
