@@ -1,37 +1,55 @@
+import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from api.error_handlers import register_error_handlers
-from api.routers import bookings, classes, members, trainers
+from api.routers import auth, bookings, classes, members, trainers, users
 from repositories.database import create_db_engine, create_session_factory, get_database_url
 from repositories.schema import upgrade_schema
+from repositories.sql_repository import SqlGymRepository
+from services.accounts import AccountService
+from services.passwords import PasswordHasher
+
+logger = logging.getLogger("gym_api")
 
 
-def create_app(database_url: str | None = None) -> FastAPI:
-    """Build a Gym API that stores its data in PostgreSQL."""
+def create_app(
+    database_url: str | None = None,
+    hasher: PasswordHasher | None = None,
+    admin_login: str | None = None,
+    admin_password: str | None = None,
+) -> FastAPI:
     url = database_url or get_database_url()
+    password_hasher = hasher or PasswordHasher()
+    login = admin_login or os.environ.get("ADMIN_LOGIN")
+    password = admin_password or os.environ.get("ADMIN_PASSWORD")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Startup: create or update the tables, then open the connection pool
         upgrade_schema(url)
         engine = create_db_engine(url)
         app.state.session_factory = create_session_factory(engine)
-        yield  # the application serves requests while we are suspended here
-        # Shutdown: close every pooled connection
+        app.state.hasher = password_hasher
+        with app.state.session_factory() as session:
+            repo = SqlGymRepository(session)
+            if login and password:
+                AccountService(repo, password_hasher).ensure_admin(login, password)
+            with repo.transaction():
+                has_admin = bool(repo.list_admins())
+        if not has_admin:
+            logger.warning("No administrator exists. Start with ADMIN_LOGIN and ADMIN_PASSWORD to create one.")
+        yield
         engine.dispose()
 
     app = FastAPI(title="Gym API", lifespan=lifespan)
     register_error_handlers(app)
-    app.include_router(members.router)
-    app.include_router(classes.router)
-    app.include_router(trainers.router)
-    app.include_router(bookings.router)
+    for router_module in (auth, members, classes, trainers, bookings, users):
+        app.include_router(router_module.router)
     return app
 
 
-# The instance uvicorn serves. Creating it does not touch the database; that happens at startup.
 app = create_app()
 
 
