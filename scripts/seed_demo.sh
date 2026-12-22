@@ -1,38 +1,49 @@
 #!/usr/bin/env bash
-# Creates demo data through the API: 5 trainers, 12 members, 40 classes, 36 bookings.
-# Usage:  bash scripts/seed_demo.sh            (the server must be running)
-#         API=http://localhost:9000 bash scripts/seed_demo.sh
+# Demo data through the API: 3 users, 5 trainers, 12 members, 40 classes and 36 bookings.
+#   ADMIN_LOGIN=admin ADMIN_PASSWORD=admin-password bash scripts/seed_demo.sh
+# The demo users sign in as demo1, demo2 and demo3 with the password "demo-password".
 set -euo pipefail
 
 API="${API:-http://localhost:8080}"
+ADMIN="${ADMIN_LOGIN:-admin}:${ADMIN_PASSWORD:-admin-password}"
 JSON="Content-Type: application/json"
 
-# post <path> <json-body>  ->  prints the "id" of the created resource
-post() {
-  curl -sf -X POST "$API$1" -H "$JSON" -d "$2" | jq -r .id
+send() {
+  curl -sf -u "$ADMIN" -X "$1" "$API$2" -H "$JSON" ${3:+-d "$3"}
 }
 
+for number in 1 2 3; do
+  curl -s -o /dev/null -X POST "$API/api/auth/register" -H "$JSON" \
+    -d "{\"login\":\"demo$number\",\"password\":\"demo-password\"}"
+done
+
+users="$(send GET /api/users)"
+owners=()
+for number in 1 2 3; do
+  owners+=("$(jq -r --arg login "demo$number" '.[] | select(.login == $login) | .id' <<< "$users")")
+done
+
 trainers=()
-for i in $(seq 1 5); do
-  trainers+=("$(post /api/trainers "{\"name\":\"Trainer $i\"}")")
+for number in 1 2 3 4 5; do
+  trainers+=("$(send POST /api/trainers "{\"name\":\"Trainer $number\"}" | jq -r .id)")
 done
 
 members=()
-for i in $(seq 1 12); do
-  members+=("$(post /api/members "{\"name\":\"Member $i\",\"type\":\"PREMIUM\"}")")
+for number in $(seq 0 11); do
+  owner="${owners[$((number % 3))]}"
+  members+=("$(send POST /api/members "{\"name\":\"Member $((number + 1))\",\"type\":\"PREMIUM\",\"owner_id\":\"$owner\"}" | jq -r .id)")
 done
 
 classes=()
-for i in $(seq 1 40); do
-  trainer="${trainers[$(( (i - 1) % 5 ))]}"
-  classes+=("$(post /api/classes "{\"name\":\"Class $i\",\"max_capacity\":10,\"trainer_id\":\"$trainer\"}")")
+for number in $(seq 0 39); do
+  trainer="${trainers[$((number % 5))]}"
+  classes+=("$(send POST /api/classes "{\"name\":\"Class $((number + 1))\",\"max_capacity\":10,\"trainer_id\":\"$trainer\"}" | jq -r .id)")
 done
 
-# Member j is booked into classes j, j+12 and j+24 (PREMIUM members may hold 3 bookings)
-for j in $(seq 0 11); do
-  for k in 0 1 2; do
-    post "/api/classes/${classes[$(( j + 12 * k ))]}/bookings" "{\"member_id\":\"${members[$j]}\"}" > /dev/null
+for member in $(seq 0 11); do
+  for round in 0 1 2; do
+    send POST "/api/classes/${classes[$((member + 12 * round))]}/bookings" "{\"member_id\":\"${members[$member]}\"}" > /dev/null
   done
 done
 
-echo "Created ${#trainers[@]} trainers, ${#members[@]} members, ${#classes[@]} classes, 36 bookings."
+echo "Created 3 users, ${#trainers[@]} trainers, ${#members[@]} members, ${#classes[@]} classes and 36 bookings."
