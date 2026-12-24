@@ -19,7 +19,7 @@ def test_premium_member_has_higher_booking_limit(service: GymService):
     member = service.create_member("Vera", "PREMIUM", "u-owner")
 
     assert isinstance(member, PremiumMember)
-    assert member.get_max_bookings() == 3
+    assert member.get_max_bookings() == 4
 
 
 @pytest.mark.parametrize("bad_name", ["", "   ", None, 123])

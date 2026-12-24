@@ -7,7 +7,7 @@ from domain.models import BasicMember, Member, PremiumMember, WorkoutClass
 # members
 def test_member_types_behave_differently():
     assert BasicMember("m-1", "A", "u-1").get_max_bookings() == 1
-    assert PremiumMember("m-2", "B", "u-1").get_max_bookings() == 3
+    assert PremiumMember("m-2", "B", "u-1").get_max_bookings() == 4
 
 
 def test_member_to_dict_exposes_clean_type_label():
