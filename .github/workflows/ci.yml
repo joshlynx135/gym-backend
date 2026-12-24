@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Compile and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-python-env
+      - name: Compile all sources
+        run: uv run --no-sync python -m compileall -q api domain migrations repositories scripts services tests main.py
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Check formatting
+        run: uv run --no-sync ruff format --check .
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-python-env
+      - name: Run unit tests
+        run: uv run --no-sync pytest -m "not integration" --junitxml=reports/unit-tests.xml
+      - name: Summarize the results
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python scripts/junit_summary.py "Unit tests" reports/unit-tests.xml >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: reports/
+          if-no-files-found: warn
+
+  integration-tests:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-python-env
+      - name: Run integration tests (PostgreSQL 18 in Testcontainers)
+        run: uv run --no-sync pytest -m integration --junitxml=reports/integration-tests.xml
+      - name: Summarize the results
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python scripts/junit_summary.py "Integration tests" reports/integration-tests.xml >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: reports/
+          if-no-files-found: warn
+
+  build:
+    name: Build executable archive
+    needs: [lint, unit-tests, integration-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: gym
+          POSTGRES_PASSWORD: gym
+          POSTGRES_DB: gym
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gym -d gym"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-python-env
+      - name: Build the wheel and the executable archive
+        run: bash scripts/build_pyz.sh
+      - name: Start the executable archive and call the API
+        env:
+          DATABASE_URL: postgresql+psycopg://gym:gym@localhost:5432/gym
+        run: uv run --no-sync bash scripts/smoke_test.sh dist/gym-backend.pyz
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-backend-${{ github.sha }}
+          path: |
+            dist/gym-backend.pyz
+            dist/*.whl
+          if-no-files-found: error
+
+  ci-result:
+    name: CI result
+    if: ${{ always() }}
+    needs: [lint, unit-tests, integration-tests, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every required check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == "success" ]] || { echo "A required check did not pass."; exit 1; }
+          done

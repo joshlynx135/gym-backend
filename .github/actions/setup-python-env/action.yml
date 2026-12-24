@@ -1,0 +1,13 @@
+name: Set up the Python environment
+description: Install uv with a dependency cache, Python 3.13 and the locked project dependencies
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      with:
+        python-version: "3.13"
+        enable-cache: true
+    - name: Install the locked dependencies
+      shell: bash
+      run: uv sync --locked
