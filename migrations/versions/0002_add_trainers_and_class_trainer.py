@@ -5,17 +5,17 @@ Revises: 0001
 Create Date: 2026-11-19 12:13:05.041990
 
 """
-from typing import Sequence, Union
 
-from alembic import op
+from collections.abc import Sequence
+
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = '0002'
-down_revision: Union[str, Sequence[str], None] = '0001'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = "0002"
+down_revision: str | Sequence[str] | None = "0001"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -31,10 +31,10 @@ def upgrade() -> None:
     op.add_column("classes", sa.Column("trainer_id", sa.String(length=32), nullable=True))
     op.create_foreign_key(
         "fk_classes_trainer_id_trainers",  # constraint name
-        "classes",                         # table that holds the reference
-        "trainers",                        # table being referenced
-        ["trainer_id"],                    # local column
-        ["id"],                            # referenced column
+        "classes",  # table that holds the reference
+        "trainers",  # table being referenced
+        ["trainer_id"],  # local column
+        ["id"],  # referenced column
         ondelete="RESTRICT",
     )
     # PostgreSQL does not index foreign key columns automatically

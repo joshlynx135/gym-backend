@@ -9,7 +9,7 @@ from domain.exceptions import RuleViolationError
 #  rollback
 def test_a_failure_during_the_second_write_of_a_transfer_undoes_the_first(make_service, monkeypatch):
     setup = make_service()
-    member = setup.create_member("Vera", "BASIC")
+    member = setup.create_member("Vera", "BASIC", "u-owner")
     source = setup.create_class("Source", 5)
     target = setup.create_class("Target", 5)
     setup.book_class(member.id, source.id)
@@ -39,8 +39,8 @@ def test_a_failure_during_the_second_write_of_a_transfer_undoes_the_first(make_s
 
 def test_a_rejected_transfer_changes_nothing_in_the_database(make_service):
     setup = make_service()
-    member = setup.create_member("Vera", "BASIC")
-    other = setup.create_member("Sam", "BASIC")
+    member = setup.create_member("Vera", "BASIC", "u-owner")
+    other = setup.create_member("Sam", "BASIC", "u-owner")
     source = setup.create_class("Source", 5)
     full = setup.create_class("Full", 1)
     setup.book_class(member.id, source.id)
@@ -59,7 +59,7 @@ def test_parallel_bookings_never_exceed_capacity(make_service):
     capacity = 5
     setup = make_service()
     workout = setup.create_class("Yoga", capacity)
-    members = [setup.create_member(f"Member {i}", "PREMIUM") for i in range(40)]
+    members = [setup.create_member(f"Member {i}", "PREMIUM", "u-owner") for i in range(40)]
 
     def try_book(member) -> bool:
         try:
@@ -77,7 +77,7 @@ def test_parallel_bookings_never_exceed_capacity(make_service):
 
 def test_parallel_bookings_cannot_push_a_member_over_their_limit(make_service):
     setup = make_service()
-    member = setup.create_member("Vera", "BASIC")  # limit: 1 booking
+    member = setup.create_member("Vera", "BASIC", "u-owner")  # limit: 1 booking
     classes = [setup.create_class(f"Class {i}", 5) for i in range(10)]
 
     def try_book(workout) -> bool:
@@ -96,8 +96,8 @@ def test_parallel_bookings_cannot_push_a_member_over_their_limit(make_service):
 
 def test_opposite_transfers_at_the_same_time_do_not_deadlock(make_service):
     setup = make_service()
-    first = setup.create_member("Vera", "BASIC")
-    second = setup.create_member("Sam", "BASIC")
+    first = setup.create_member("Vera", "BASIC", "u-owner")
+    second = setup.create_member("Sam", "BASIC", "u-owner")
     class_a = setup.create_class("A", 2)
     class_b = setup.create_class("B", 2)
     setup.book_class(first.id, class_a.id)

@@ -6,15 +6,15 @@ from domain.models import BasicMember, Member, PremiumMember, WorkoutClass
 
 # members
 def test_member_types_behave_differently():
-    assert BasicMember("m-1", "A").get_max_bookings() == 1
-    assert PremiumMember("m-2", "B").get_max_bookings() == 3
+    assert BasicMember("m-1", "A", "u-1").get_max_bookings() == 1
+    assert PremiumMember("m-2", "B", "u-1").get_max_bookings() == 3
 
 
 def test_member_to_dict_exposes_clean_type_label():
     # Regression test: the API once leaked the Python class name "BasicMember"
-    data = BasicMember("m-1", "Vincent").to_dict()
+    data = BasicMember("m-1", "Vincent", "u-1").to_dict()
 
-    assert data == {"id": "m-1", "name": "Vincent", "type": "BASIC", "max_bookings": 1}
+    assert data == {"id": "m-1", "name": "Vincent", "type": "BASIC", "max_bookings": 1, "owner_id": "u-1"}
 
 
 def test_abstract_member_cannot_be_instantiated():
@@ -31,16 +31,21 @@ def test_enroll_adds_member_and_updates_count():
     assert workout.is_enrolled("m-1")
     assert workout.enrolled_count == 1
     assert workout.to_dict() == {
-        "id": "c-1", "name": "Yoga", "max_capacity": 2, "enrolled": 1, "trainer_id": None,
+        "id": "c-1",
+        "name": "Yoga",
+        "max_capacity": 2,
+        "enrolled": 1,
+        "trainer_id": None,
     }
+
 
 def test_class_becomes_full_exactly_at_capacity():
     workout = WorkoutClass("c-1", "Yoga", 2)
 
     workout.enroll("m-1")
-    assert not workout.is_full()   # 1 of 2: still room
+    assert not workout.is_full()  # 1 of 2: still room
     workout.enroll("m-2")
-    assert workout.is_full()       # 2 of 2: full
+    assert workout.is_full()  # 2 of 2: full
 
 
 def test_enrolling_into_full_class_is_rejected():
@@ -111,6 +116,7 @@ def test_roster_is_read_only_from_outside():
         workout.enrolled_members_ids.append("m-999")
     with pytest.raises(AttributeError):
         workout.enrolled_members_ids = ()
+
 
 def test_assign_and_remove_trainer():
     workout = WorkoutClass("c-1", "Yoga", 5)

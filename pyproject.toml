@@ -17,11 +17,33 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
+    "pytest-randomly>=5.1.0",
+    "ruff>=0.17.8",
+    "shiv>=1.0.8",
+    "testcontainers>=4.16.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 markers = [
-    "integration: tests that need a running PostgreSQL (docker compose up -d --wait)",
+    "integration: tests that start PostgreSQL 18 in a Testcontainers container (Docker required)",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "SIM", "PIE"]
+
+[project.scripts]
+gym-backend = "main:run"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["api", "domain", "migrations", "repositories", "services", "main.py"]

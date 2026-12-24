@@ -94,7 +94,7 @@ def test_update_unknown_class_raises_not_found(service: GymService):
 def test_cannot_lower_capacity_below_enrollment(service: GymService):
     workout = service.create_class("Yoga", 3)
     for name in ("A", "B"):
-        service.book_class(service.create_member(name, "BASIC").id, workout.id)
+        service.book_class(service.create_member(name, "BASIC", "u-owner").id, workout.id)
 
     with pytest.raises(RuleViolationError, match="Cannot lower capacity"):
         service.update_class(workout.id, new_capacity=1)
@@ -105,7 +105,7 @@ def test_cannot_lower_capacity_below_enrollment(service: GymService):
 def test_can_lower_capacity_to_exactly_current_enrollment(service: GymService):
     workout = service.create_class("Yoga", 3)
     for name in ("A", "B"):
-        service.book_class(service.create_member(name, "BASIC").id, workout.id)
+        service.book_class(service.create_member(name, "BASIC", "u-owner").id, workout.id)
 
     updated = service.update_class(workout.id, new_capacity=2)  # boundary: equal to enrolled
 
@@ -116,7 +116,7 @@ def test_failed_class_update_changes_nothing(service: GymService):
     # a valid new name must NOT be applied if the capacity change is rejected
     workout = service.create_class("Yoga", 3)
     for name in ("A", "B"):
-        service.book_class(service.create_member(name, "BASIC").id, workout.id)
+        service.book_class(service.create_member(name, "BASIC", "u-owner").id, workout.id)
 
     with pytest.raises(RuleViolationError):
         service.update_class(workout.id, new_name="Renamed", new_capacity=1)
