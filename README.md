@@ -1,4 +1,6 @@
-# Домашнее задание 4. Gym API: пользователи, роли, управление доступом
+# Домашнее задание 5. Gym API: непрерывная интеграция и сборка
+
+[![CI](https://github.com/joshlynx135/gym-backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joshlynx135/gym-backend/actions/workflows/ci.yml)
 
 **ФИО:** Сичонэ Винсэнт
 
@@ -152,20 +154,20 @@ curl -s -u alice:alice-password -X POST localhost:8080/api/members -H "Content-T
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://gym:gym@localhost:5432/gym` | подключение к базе |
 | `ADMIN_LOGIN`, `ADMIN_PASSWORD` | не заданы | создают первого администратора при запуске |
-| `TEST_DATABASE_URL` | `postgresql+psycopg://gym:gym@localhost:5432/gym_test` | база для интеграционных тестов (имя должно оканчиваться на `_test`) |
+| `TEST_DATABASE_URL` | не задана | готовая база вместо Testcontainers (имя должно оканчиваться на `_test`) |
 | `SQL_ECHO` | не задана | `SQL_ECHO=1` выводит SQL-запросы |
 
 ## Тесты
 
 ```bash
 uv run pytest -m "not integration"   # юнит-тесты, база данных не нужна
-uv run pytest -m integration         # тесты с PostgreSQL (docker compose up -d --wait)
+uv run pytest -m integration         # PostgreSQL 18 запускается в Testcontainers (нужен Docker)
 uv run pytest                        # все тесты
 uv run ruff check . && uv run ruff format --check .
 ```
 
 - **Юнит-тесты** проверяют сервисы и модели на репозитории в памяти: права каждой роли, владение участниками, отказы без изменения данных, правила записей, регистрация и вход, управление пользователями, хэширование паролей.
-- **Интеграционные тесты** используют отдельную базу `gym_test`: миграции (в том числе обновление с данными), ограничения БД, откат транзакций, число SQL-запросов, **API с учётными записями разных ролей** (все защищённые эндпоинты без учётных данных, отказы 403 без изменения данных, повышение и понижение ролей), параллельные запросы нескольких пользователей.
+- **Интеграционные тесты** запускают PostgreSQL 18 в контейнере (Testcontainers), база создаётся заново при каждом запуске, порядок тестов случайный (pytest-randomly): миграции (в том числе обновление с данными), ограничения БД, откат транзакций, число SQL-запросов, **API с учётными записями разных ролей** (все защищённые эндпоинты без учётных данных, отказы 403 без изменения данных, повышение и понижение ролей), параллельные запросы нескольких пользователей.
 
 ## Проверка запросами curl
 
@@ -240,3 +242,43 @@ ADMIN_LOGIN=admin ADMIN_PASSWORD=admin-password bash curl_requests.sh
 - Роль проверяется раньше поиска ресурса, чтобы пользователь не мог по ответам выяснять, какие идентификаторы существуют.
 - Параметры SQL-запросов скрыты в сообщениях об ошибках, чтобы хэши паролей не попадали в журнал.
 - Зависимости: `fastapi`, `uvicorn`, `pydantic`, `sqlalchemy`, `alembic`, `psycopg`; для разработки `pytest`, `httpx2`, `ruff`.
+
+## Непрерывная интеграция (GitHub Actions)
+
+Конфигурация хранится в репозитории: `.github/workflows/ci.yml` и `.github/actions/setup-python-env/action.yml`. Запуск: pull request в `main`, push в `main`, вручную.
+
+| Проверка | Job | Как выполнена |
+|---|---|---|
+| Компиляция | `Compile and lint` | `compileall` по всем каталогам, `ruff check`, `ruff format --check` |
+| Юнит-тесты | `Unit tests` | `pytest -m "not integration"`, база данных не нужна |
+| Интеграционные тесты | `Integration tests` | `pytest -m integration`: PostgreSQL 18 запускается в Testcontainers, база подготавливается миграциями автоматически, перед каждым тестом таблицы очищаются, порядок тестов случайный |
+| Сборка | `Build executable archive` | колесо (wheel) и исполняемый архив `gym-backend.pyz` с зависимостями из `uv.lock`; архив запускается на PostgreSQL 18 и отвечает на запросы к API |
+| Итог | `CI result` | завершается ошибкой, если любая проверка не прошла |
+
+- **Ошибка любой проверки** завершает запуск с ошибкой: сборка зависит от остальных job, а `CI result` проверяет результат каждой.
+- **Результаты тестов**: сводка на странице запуска, файлы JUnit XML в артефактах `unit-test-results` и `integration-test-results` (сохраняются и при падении тестов).
+- **Сборка**: артефакт `gym-backend-<sha>` (`gym-backend.pyz` и `.whl`) создаётся только после успеха всех проверок.
+- **Чистое окружение и кеш**: каждый запуск на новой виртуальной машине, зависимости ставятся командой `uv sync --locked` (версии строго из `uv.lock`), кеш загруженных пакетов хранит `astral-sh/setup-uv`, ключ зависит от `uv.lock`.
+- **Локально**: `uv sync --locked`, затем `uv run ruff check .`, `uv run pytest`, `bash scripts/build_pyz.sh`.
+
+## Требования к окружению для запуска приложения
+
+- Linux x86-64: исполняемый архив собирается на `ubuntu-latest`, содержит скомпилированные библиотеки и на других платформах собирается из исходников.
+- Python 3.13.
+- PostgreSQL 18, доступный по сети (`docker compose up -d --wait` запускает его локально).
+- Docker нужен только для тестов и локальной базы.
+
+## Запуск из собранного артефакта
+
+1. Откройте нужный запуск во вкладке Actions и скачайте артефакт `gym-backend-<sha>` из раздела Artifacts.
+2. Распакуйте архив: `unzip gym-backend-<sha>.zip`.
+3. Задайте настройки и запустите:
+
+```bash
+export DATABASE_URL=postgresql+psycopg://gym:gym@localhost:5432/gym
+export ADMIN_LOGIN=admin
+export ADMIN_PASSWORD=change-me-please
+python3.13 gym-backend.pyz
+```
+
+При первом запуске архив распаковывается в `~/.shiv`, миграции применяются автоматически. Сервис слушает `localhost:8080`, адрес и порт меняют переменные `HOST` и `PORT`. Вместо архива можно установить колесо: `python3.13 -m venv .venv && .venv/bin/pip install gym_backend-0.1.0-py3-none-any.whl && .venv/bin/gym-backend`.
