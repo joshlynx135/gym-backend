@@ -53,7 +53,13 @@ def create_app(
 app = create_app()
 
 
-if __name__ == "__main__":
+def run() -> None:
     import uvicorn
 
-    uvicorn.run(app, host="localhost", port=8080)
+    host = os.environ.get("HOST", "localhost")
+    port = int(os.environ.get("PORT", "8080"))
+    uvicorn.run(app, host=host, port=port)
+
+
+if __name__ == "__main__":
+    run()

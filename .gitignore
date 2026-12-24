@@ -14,3 +14,7 @@ venv/
 
 # Local environment variables
 .env
+# build output and CI reports
+dist/
+reports/
+build/
